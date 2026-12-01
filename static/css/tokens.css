@@ -1,5 +1,5 @@
 :root {
-  --cl-font-sans: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  --cl-font-sans: "Segoe UI Variable", "Segoe UI", "Aptos", "Helvetica Neue", Arial, sans-serif;
   --cl-font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --cl-space-1: 4px;
   --cl-space-2: 8px;

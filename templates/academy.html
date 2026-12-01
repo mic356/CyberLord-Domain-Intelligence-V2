@@ -2,54 +2,45 @@
 {% block title %}CyberLord Academy | Practical cybersecurity courses{% endblock %}
 {% block description %}Follow structured cybersecurity learning paths with clear lessons, practice checks and saved progress.{% endblock %}
 {% block page_styles %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/academy-workspace.css') }}?v=20261201-academy">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/academy-workspace.css') }}?v=20261203-academy-professional">
 {% endblock %}
 {% block content %}
 <div class="academy-page">
   <section class="academy-hero-v3">
     <div class="academy-hero-copy">
-      <div class="academy-eyebrow"><span class="pulse-dot"></span> CYBERLORD ACADEMY</div>
-      <h1>Build practical skills.<br><span>One lesson at a time.</span></h1>
-      <p>Structured learning paths, focused lessons and short knowledge checks help you build confidence at your own pace.</p>
+      <div class="academy-eyebrow">CYBERLORD ACADEMY</div>
+      <h1>Cybersecurity skills.<br><span>Built step by step.</span></h1>
+      <p>Practical learning paths for security fundamentals, web defense and threat analysis.</p>
       <div class="academy-hero-actions">
         {% if continue_lesson %}
         <a class="btn primary hero-cta" href="{{ url_for('academy_lesson', slug=continue_lesson.slug) }}">{{ 'Continue learning' if completed else 'Start your first lesson' }} <span aria-hidden="true">→</span></a>
         {% else %}
         <a class="btn primary hero-cta" href="#paths">Explore learning paths <span aria-hidden="true">→</span></a>
         {% endif %}
-        <a class="btn ghost hero-secondary" href="{{ url_for('tutor') }}">Ask the tutor</a>
-      </div>
-      <div class="academy-stats-grid" aria-label="Your Academy progress">
-        <div><strong>{{ courses|length }}</strong><span>Learning paths</span></div>
-        <div><strong>{{ total }}</strong><span>Lessons</span></div>
-        <div><strong>{{ completed }}</strong><span>Completed</span></div>
-        <div><strong>{{ (completed / total * 100) | round | int if total else 0 }}%</strong><span>Overall progress</span></div>
       </div>
     </div>
     <div class="academy-dashboard-card">
-      <div class="dash-card-head"><span>Your learning progress</span><span class="dash-badge">SAVED</span></div>
-      <div class="dash-ring-wrap">
-        <div class="progress-ring" style="--pct:{{ (completed / total * 100) if total else 0 }}" role="img" aria-label="{{ (completed / total * 100) | round | int if total else 0 }} percent complete"><span>{{ (completed / total * 100) | round | int if total else 0 }}%</span></div>
-        <div><strong>{{ completed }} of {{ total }} lessons</strong><p class="muted">Your completed lessons and best scores stay in your account.</p></div>
+      <div class="academy-progress-heading"><span>Course progress</span><span>Saved automatically</span></div>
+      <div class="academy-progress-summary">
+        <div><strong>{{ completed }} of {{ total }} lessons</strong><span>completed</span></div>
+        <b>{{ (completed / total * 100) | round | int if total else 0 }}%</b>
       </div>
-      <div class="dash-mini-list">
-        {% for block in courses[:3] %}
-        <div class="dash-mini-row"><span>{{ block.course.title }}</span><span class="progress-track small"><i style="width:{{ block.pct }}%"></i></span><b>{{ block.pct }}%</b></div>
-        {% endfor %}
+      <div class="progress-track academy-overall-track" role="progressbar" aria-label="Academy progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ (completed / total * 100) | round | int if total else 0 }}">
+        <i style="width:{{ (completed / total * 100) if total else 0 }}%"></i>
       </div>
+      <div class="academy-progress-foot"><span>Learning paths</span><b>{{ courses|length }}</b></div>
     </div>
   </section>
 
-  <section class="lab-home" aria-label="Practice tools">
-    <div class="lab-home-grid">
-      <div class="lab-home-card"><div class="eyebrow">SAFE PRACTICE</div><h2>Training Terminal</h2><p class="muted">Practise common command-line concepts in a simulated environment. Nothing here scans the public internet.</p><a class="btn primary" href="{{ url_for('academy_terminal') }}">Open Training Terminal</a></div>
-      <div class="lab-home-card"><div class="eyebrow">TUTOR PRO · SANDBOXED</div><h2>Code Lab</h2><p class="muted">Practise Python in a restricted sandbox with no network, file writes or shell access.</p><a class="btn ghost" href="{{ url_for('code_lab') }}">Open Code Lab</a></div>
-    </div>
-  </section>
+  <nav class="academy-practice" aria-label="Practice tools">
+    <span>Practice</span>
+    <a href="{{ url_for('academy_terminal') }}">Training Terminal <span aria-hidden="true">→</span></a>
+    <a href="{{ url_for('code_lab') }}">Code Lab <span aria-hidden="true">→</span></a>
+  </nav>
 
   <section class="academy-catalog" id="paths">
     <header class="academy-catalog-head">
-      <div><div class="eyebrow">COURSE CATALOG</div><h2>Choose a learning path</h2><p class="muted">Open a path to see its lessons, outcomes and progress. Your completed work is saved automatically.</p></div>
+      <div><div class="eyebrow">COURSE CATALOG</div><h2>Choose a learning path</h2><p class="muted">Browse practical courses by topic. Your progress saves automatically.</p></div>
       <label class="academy-search"><span>Search courses and lessons</span><input id="academy-search" type="search" placeholder="Try “network” or “phishing”" aria-controls="academy-path-grid"></label>
     </header>
     <p class="academy-search-status muted" id="academy-search-status" role="status" aria-live="polite">{{ courses|length }} learning paths</p>
@@ -100,9 +91,9 @@
     </div>
   </section>
 
-  <section class="academy-note"><b>Learn and practise responsibly</b><p>Use your own lab or systems where you have explicit permission. Lesson diagrams are original; course photography is sourced from Unsplash.</p></section>
+  <p class="academy-note">Practice only in a lab or on systems you are authorized to assess.</p>
 </div>
 {% endblock %}
 {% block page_scripts %}
-<script src="{{ url_for('static', filename='academy.js') }}?v=20261201-catalog"></script>
+<script src="{{ url_for('static', filename='academy.js') }}?v=20261203-academy-professional"></script>
 {% endblock %}

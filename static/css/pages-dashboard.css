@@ -68,12 +68,16 @@
 }
 
 .dashboard-tools .tool-grid {
-  display: block;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  align-items: stretch;
+  gap: 16px;
 }
 
-.dashboard-tools .tool-card:not(.tool-extra) {
+.dashboard-tools .tool-card {
+  min-width: 0;
   max-width: none;
-  padding: 18px;
+  padding: 15px;
   border-radius: 14px;
   box-shadow: none;
 }
@@ -81,8 +85,8 @@
 .dashboard-tools .tool-photo {
   display: block;
   width: 100%;
-  height: clamp(110px, 16vw, 170px);
-  margin: 0 0 14px;
+  height: clamp(92px, 10vw, 128px);
+  margin: 0 0 10px;
   border: 1px solid var(--line);
   border-radius: 10px;
   object-fit: cover;
@@ -93,35 +97,32 @@
   display: none;
 }
 
-.dashboard-tools .tool-card:not(.tool-extra) h3 {
-  margin: 10px 0 5px;
-  font-size: 18px;
+.dashboard-tools .tool-card h3 {
+  margin: 8px 0 4px;
+  font-size: 16px;
 }
 
-.dashboard-tools .tool-card:not(.tool-extra) > p {
+.dashboard-tools .tool-card > p {
   min-height: 0;
-  margin: 5px 0 14px;
-  font-size: 13px;
+  margin: 4px 0 12px;
+  font-size: 12px;
+  line-height: 1.5;
 }
 
-.dashboard-tools .tool-card:not(.tool-extra) > p:nth-of-type(2) {
-  display: none;
-}
-
-.dashboard-tools .tool-card:not(.tool-extra) .tool-plain {
+.dashboard-tools .tool-card .tool-plain {
   border: 0;
   padding: 0;
   color: var(--text-soft);
 }
 
-.dashboard-tools .tool-card:not(.tool-extra) .scan-form {
+.dashboard-tools .tool-card .scan-form {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px 14px;
 }
 
-.dashboard-tools .tool-card:not(.tool-extra) .scan-form input[name="target"] {
+.dashboard-tools .tool-card .scan-form input[name="target"] {
   grid-column: 1;
   grid-row: 1;
   min-height: 46px;
@@ -129,14 +130,14 @@
   font-size: 14px;
 }
 
-.dashboard-tools .tool-card:not(.tool-extra) .authorization {
+.dashboard-tools .tool-card .authorization {
   grid-column: 1 / -1;
   grid-row: 2;
   margin: 0;
   font-size: 12px;
 }
 
-.dashboard-tools .tool-card:not(.tool-extra) .scan-form button {
+.dashboard-tools .tool-card .scan-form button {
   grid-column: 2;
   grid-row: 1;
   justify-self: start;
@@ -144,11 +145,7 @@
   font-size: 13px;
 }
 
-.dashboard-tools .tool-card:not(.tool-extra) .tool-help {
-  margin: 0;
-}
-
-.dashboard-tools .tool-card:not(.tool-extra) .result:empty {
+.dashboard-tools .tool-card .result:empty {
   display: none;
 }
 
@@ -348,7 +345,11 @@
     width: 100%;
   }
 
-  .dashboard-tools .tool-card:not(.tool-extra) {
+  .dashboard-tools .tool-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .dashboard-tools .tool-card {
     padding: 15px;
   }
 
@@ -356,21 +357,21 @@
     height: 145px;
   }
 
-  .dashboard-tools .tool-card:not(.tool-extra) .scan-form {
+  .dashboard-tools .tool-card .scan-form {
     grid-template-columns: 1fr;
   }
 
-  .dashboard-tools .tool-card:not(.tool-extra) .scan-form input[name="target"] {
+  .dashboard-tools .tool-card .scan-form input[name="target"] {
     grid-column: 1;
     grid-row: 1;
   }
 
-  .dashboard-tools .tool-card:not(.tool-extra) .authorization {
+  .dashboard-tools .tool-card .authorization {
     grid-column: 1;
     grid-row: 2;
   }
 
-  .dashboard-tools .tool-card:not(.tool-extra) .scan-form button {
+  .dashboard-tools .tool-card .scan-form button {
     grid-column: 1;
     grid-row: 3;
     width: 100%;

@@ -11,6 +11,10 @@
         light ? "Switch to dark theme" : "Switch to light theme"
       );
     }
+    const themeColor = document.getElementById("theme-color-meta");
+    if (themeColor) {
+      themeColor.content = light ? "#f4f6f6" : "#11191b";
+    }
   }
 
   syncTheme();

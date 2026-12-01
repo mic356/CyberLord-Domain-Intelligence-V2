@@ -6,6 +6,14 @@
   const posts = Array.from(document.querySelectorAll("[data-board-post]"));
   const status = document.getElementById("board-filter-status");
   const noMatches = document.getElementById("board-no-matches");
+  const composer = document.getElementById("new-discussion");
+  const composeLinks = document.querySelectorAll("[data-board-compose-open]");
+  composeLinks.forEach((link) => {
+    link.addEventListener("click", () => {
+      if (composer) composer.open = true;
+    });
+  });
+  if (composer && window.location.hash === "#new-discussion") composer.open = true;
   if (!search || !category || !status) return;
 
   function filterPosts() {

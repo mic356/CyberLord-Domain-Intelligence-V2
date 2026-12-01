@@ -12,11 +12,12 @@ import phonenumbers.timezone
 from flask import Flask, render_template, request, redirect, url_for, flash, session, jsonify, send_file, abort
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy import or_
+from sqlalchemy.exc import SQLAlchemyError
 from flask_login import LoginManager, UserMixin, login_user, login_required, logout_user, current_user
 from werkzeug.security import generate_password_hash, check_password_hash
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 from io import BytesIO
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, UnidentifiedImageError
 from html.parser import HTMLParser
 from difflib import SequenceMatcher
 from xml.sax.saxutils import escape
@@ -514,6 +515,12 @@ class BoardPost(db.Model):
     body = db.Column(db.Text, nullable=False)
     category = db.Column(db.String(32), default="General", nullable=False)
     created_at = db.Column(db.DateTime, default=datetime.utcnow, index=True)
+
+
+class BoardPostImage(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    post_id = db.Column(db.Integer, db.ForeignKey("board_post.id"), nullable=False, unique=True, index=True)
+    storage_key = db.Column(db.String(220), nullable=False)
 
 
 class TutorUsage(db.Model):
@@ -1709,13 +1716,101 @@ def tutor():
                            tutor_pro_expires_at=getattr(current_user, "tutor_pro_expires_at", None))
 
 
+BOARD_IMAGE_MAX_BYTES = 5 * 1024 * 1024
+BOARD_IMAGE_MAX_OUTPUT_BYTES = 2 * 1024 * 1024
+
+
+def _encode_board_image(upload):
+    if not upload or not upload.filename:
+        return None
+
+    raw = upload.stream.read(BOARD_IMAGE_MAX_BYTES + 1)
+    if not raw:
+        raise ValueError("Choose an image file to attach.")
+    if len(raw) > BOARD_IMAGE_MAX_BYTES:
+        raise ValueError("Images must be 5 MB or smaller.")
+
+    try:
+        with Image.open(BytesIO(raw)) as probe:
+            if probe.format not in {"JPEG", "PNG", "WEBP"}:
+                raise ValueError("Use a PNG, JPG, or WebP image.")
+            if getattr(probe, "n_frames", 1) != 1:
+                raise ValueError("Animated images are not supported.")
+            if probe.width * probe.height > 25_000_000:
+                raise ValueError("The image dimensions are too large.")
+            probe.verify()
+
+        with Image.open(BytesIO(raw)) as source:
+            image = ImageOps.exif_transpose(source)
+            image.thumbnail((1600, 1600), Image.Resampling.LANCZOS)
+            if image.mode not in {"RGB", "RGBA"}:
+                image = image.convert("RGBA" if "A" in image.getbands() else "RGB")
+
+            for bounds, quality in (((1600, 1600), 82), ((1200, 1200), 74)):
+                image.thumbnail(bounds, Image.Resampling.LANCZOS)
+                output = BytesIO()
+                image.save(output, format="WEBP", quality=quality, method=5)
+                encoded = output.getvalue()
+                if len(encoded) <= BOARD_IMAGE_MAX_OUTPUT_BYTES:
+                    return encoded
+    except ValueError:
+        raise
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
+        raise ValueError("That file is not a valid PNG, JPG, or WebP image.") from exc
+
+    raise ValueError("The image is too large to process. Try a smaller image.")
+
+
+def _store_board_image(image_data):
+    filename = secrets.token_hex(16) + ".webp"
+    storage = _large_upload_s3()
+    if storage:
+        key = "community-board/" + filename
+        storage.put_object(
+            Bucket=_large_upload_bucket(),
+            Key=key,
+            Body=image_data,
+            ContentType="image/webp",
+            CacheControl="private, max-age=3600",
+        )
+        return "b2:" + key
+
+    if _ON_RENDER:
+        raise RuntimeError("Persistent image storage is not configured.")
+
+    folder = os.path.join(app.instance_path, "community_uploads")
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, filename), "xb") as image_file:
+        image_file.write(image_data)
+    return "local:" + filename
+
+
+def _delete_board_image(storage_key):
+    store, _, location = storage_key.partition(":")
+    try:
+        if store == "b2":
+            storage = _large_upload_s3()
+            if storage:
+                storage.delete_object(Bucket=_large_upload_bucket(), Key=location)
+        elif store == "local" and re.fullmatch(r"[a-f0-9]{32}\.webp", location):
+            os.remove(os.path.join(app.instance_path, "community_uploads", location))
+    except Exception as exc:
+        app.logger.warning("Could not remove unreferenced board image: %s", str(exc)[:160])
+
+
 @app.route("/interaction-board")
 @login_required
 def interaction_board():
     posts = BoardPost.query.order_by(BoardPost.created_at.desc()).limit(60).all()
     reply_counts = {p.id: BoardReply.query.filter_by(post_id=p.id).count() for p in posts}
     authors = {u.id: u.email.split("@")[0] for u in User.query.filter(User.id.in_([p.user_id for p in posts])).all()} if posts else {}
-    return render_template("interaction_board.html", posts=posts, reply_counts=reply_counts, authors=authors)
+    image_post_ids = {
+        image.post_id for image in BoardPostImage.query.filter(
+            BoardPostImage.post_id.in_([post.id for post in posts])
+        ).all()
+    } if posts else set()
+    return render_template("interaction_board.html", posts=posts, reply_counts=reply_counts,
+                           authors=authors, image_post_ids=image_post_ids)
 
 @app.route("/interaction-board/new", methods=["POST"])
 @login_required
@@ -1728,10 +1823,70 @@ def interaction_board_new():
     if not 5 <= len(title) <= 140 or not 10 <= len(body) <= 5000:
         flash("Use a title of 5–140 characters and a post of 10–5,000 characters.", "error")
         return redirect(url_for("interaction_board"))
-    db.session.add(BoardPost(user_id=current_user.id, title=title, body=body, category=category))
-    db.session.commit()
+    try:
+        image_data = _encode_board_image(request.files.get("image"))
+    except ValueError as exc:
+        flash(str(exc), "error")
+        return redirect(url_for("interaction_board"))
+
+    storage_key = None
+    if image_data:
+        try:
+            storage_key = _store_board_image(image_data)
+        except Exception as exc:
+            app.logger.exception("Could not store interaction board image: %s", str(exc)[:160])
+            flash("The image could not be saved right now. Please try again later.", "error")
+            return redirect(url_for("interaction_board"))
+
+    try:
+        post = BoardPost(user_id=current_user.id, title=title, body=body, category=category)
+        db.session.add(post)
+        db.session.flush()
+        if storage_key:
+            db.session.add(BoardPostImage(post_id=post.id, storage_key=storage_key))
+        db.session.commit()
+    except SQLAlchemyError:
+        db.session.rollback()
+        if storage_key:
+            _delete_board_image(storage_key)
+        app.logger.exception("Could not save interaction board discussion.")
+        flash("Your discussion could not be saved. Please try again.", "error")
+        return redirect(url_for("interaction_board"))
     flash("Your discussion has been published.", "success")
     return redirect(url_for("interaction_board"))
+
+@app.route("/interaction-board/<int:post_id>/image")
+@login_required
+def interaction_board_image(post_id):
+    attachment = BoardPostImage.query.filter_by(post_id=post_id).first_or_404()
+    store, _, location = attachment.storage_key.partition(":")
+
+    if store == "local" and re.fullmatch(r"[a-f0-9]{32}\.webp", location):
+        image_path = os.path.join(app.instance_path, "community_uploads", location)
+        if not os.path.isfile(image_path):
+            abort(404)
+        response = send_file(image_path, mimetype="image/webp", max_age=3600)
+    elif store == "b2" and re.fullmatch(r"community-board/[a-f0-9]{32}\.webp", location):
+        storage = _large_upload_s3()
+        if not storage:
+            abort(503)
+        try:
+            image_object = storage.get_object(Bucket=_large_upload_bucket(), Key=location)
+            image_data = image_object["Body"].read(BOARD_IMAGE_MAX_OUTPUT_BYTES + 1)
+            image_object["Body"].close()
+        except Exception as exc:
+            app.logger.error("Could not load interaction board image %s: %s", post_id, str(exc)[:160])
+            abort(503)
+        if len(image_data) > BOARD_IMAGE_MAX_OUTPUT_BYTES:
+            abort(404)
+        response = send_file(BytesIO(image_data), mimetype="image/webp", max_age=3600,
+                             download_name=f"discussion-{post_id}.webp")
+    else:
+        abort(404)
+
+    response.headers["Cache-Control"] = "private, max-age=3600"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
 
 @app.route("/interaction-board/<int:post_id>", methods=["GET", "POST"])
 @login_required
@@ -1749,7 +1904,9 @@ def interaction_thread(post_id):
     replies = BoardReply.query.filter_by(post_id=post.id).order_by(BoardReply.created_at.asc()).all()
     user_ids = {post.user_id} | {r.user_id for r in replies}
     authors = {u.id: u.email.split("@")[0] for u in User.query.filter(User.id.in_(user_ids)).all()}
-    return render_template("interaction_thread.html", post=post, replies=replies, authors=authors)
+    post_image = BoardPostImage.query.filter_by(post_id=post.id).first()
+    return render_template("interaction_thread.html", post=post, post_image=post_image,
+                           replies=replies, authors=authors)
 
 @app.route("/security-centre")
 @login_required

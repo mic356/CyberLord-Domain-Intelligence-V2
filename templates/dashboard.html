@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% block title %}Dashboard · CyberLord
 {% endblock %}{% block content %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/pages-dashboard.css') }}?v=20261201-tool-results">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages-dashboard.css') }}?v=20261203-tools-layout">
 <div class="dashboard-page">
 <div class="dashboard-heading">
   <div>
@@ -20,32 +20,53 @@
 <section class="panel dashboard-tools">
   <div class="dashboard-section-heading">
     <div>
-      <div class="eyebrow">START HERE</div>
-      <h2>Check a domain</h2>
-      <p class="muted">Review public DNS, TLS and website security settings. Only scan domains you’re authorized to assess.</p>
+      <div class="eyebrow">SECURITY WORKSPACE</div>
+      <h2>Security tools</h2>
+      <p class="muted">Review public signals and run scoped checks only on assets you’re authorized to assess.</p>
     </div>
     <span class="dashboard-tool-count">{{ tool_names|length }} tools</span>
   </div>
   <div class="tool-grid">
-{% for key,name in tool_names.items() %}{% set locked = (key in pro_tools and plans[current_user.plan].rank < 1) or (key in plus_tools and plans[current_user.plan].rank < 2) %}<article class="tool-card{% if loop.index > 1 %} tool-extra{% endif %}"{% if loop.index > 1 %} hidden{% endif %}><div class="tool-top"><span class="tool-icon">{{ loop.index|string }}</span>{% if key in plus_tools and plans[current_user.plan].rank < 2 %}<span class="badge plus">PRO PLUS</span>{% elif key in pro_tools and plans[current_user.plan].rank < 1 %}<span class="badge">PRO</span>{% endif %}</div><h3>{{ name }}</h3><p class="tool-plain">{% if key == "domain" %}Checks website security settings and highlights potential gaps.{% elif key == "subdomains" %}Finds common hostnames connected to your domain.{% elif key == "email" %}Reviews your domain’s email security records.{% elif key == "technology" %}Identifies public technology hints from your website.{% elif key == "ip" %}Looks up public IP and registration information.{% elif key == "phone" %}Checks phone-number format and region metadata.{% elif key == "email_review" %}Reviews an email address and its domain’s mail posture.{% elif key == "breach" %}Checks available public infostealer exposure data.{% elif key == "attack_surface" %}Combines domain, subdomain and optional worker checks.{% elif key == "cve" %}Reviews evidence-backed vulnerability information.{% elif key == "compare" %}Compares two domains side by side.{% elif key == "port" %}Runs limited TCP service checks through the authorized worker.{% elif key == "deep_scan" %}Combines six passive public-information checks.{% else %}Runs a defensive intelligence check.{% endif %}</p><p>{% if key == "domain" %}DNS, TLS certificate, HTTP headers and cookie posture.{% elif key == "subdomains" %}Expanded common-name DNS discovery.{% elif key == "email" %}MX, SPF, DMARC and DKIM selector checks.{% elif key == "technology" %}HTTP, HTML and technology fingerprint hints.{% elif key == "ip" %}Public IP, reverse DNS and registration lookup link.{% elif key == "phone" %}Number format, region, carrier and timezone hints.{% elif key == "email_review" %}Email syntax and domain mail-security posture.{% elif key == "breach" %}Breach provider status and exposure review.{% elif key == "attack_surface" %}Combined domain, subdomain and optional Kali inventory.{% elif key == "cve" %}Evidence-led vulnerability mapping; no guessed CVEs.{% elif key == "compare" %}Compare two domains side by side.{% elif key == "port" %}Limited authorized TCP service identification via Kali worker.{% elif key == "deep_scan" %}DEEP SCAN MODE: registration (RDAP), certificate-transparency history, deeper DNS, HTTP security headers, technology fingerprint and archive history, all from public passive sources.{% else %}Defensive intelligence check.{% endif %}</p>
-<details class="tool-help"><summary>How to use this tool</summary><div class="tool-help-body">
-{% if key == "domain" %}<b>Enter:</b> A domain such as example.com. <b>Review:</b> DNS records, TLS details, HTTP security headers and cookie settings. <b>Next:</b> Prioritize missing protections and verify them on the live site.
-{% elif key == "subdomains" %}<b>Enter:</b> A domain you own or are authorized to assess. <b>Review:</b> Discovered hostnames and their DNS responses. <b>Next:</b> Confirm each hostname belongs to the organization before testing it.
-{% elif key == "email" %}<b>Enter:</b> The organization's domain, not a personal mailbox. <b>Review:</b> MX, SPF, DMARC and DKIM configuration. <b>Next:</b> Share any gaps with the domain administrator.
-{% elif key == "technology" %}<b>Enter:</b> A public website domain. <b>Review:</b> Technology indicators returned by the site. <b>Next:</b> Treat fingerprints as clues; they may be incomplete or intentionally hidden.
-{% elif key == "ip" %}<b>Enter:</b> A public IP address. <b>Review:</b> Reverse DNS and public registration information. <b>Next:</b> Confirm the address is in scope before any further assessment.
-{% elif key == "phone" %}<b>Enter:</b> A phone number with country code, for example +2348012345678. <b>Review:</b> Number format and available carrier/region hints. <b>Note:</b> Results may be estimates and do not identify a person's live location.
-{% elif key == "email_review" %}<b>Enter:</b> An email address you are allowed to review. <b>Review:</b> Address syntax and domain mail-security posture. <b>Next:</b> Do not use results to send unsolicited messages or access an account.
-{% elif key == "breach" %}<b>Enter:</b> An email address you are authorized to check, for example name@example.com. <b>Review:</b> Infostealer exposure verdict, when first seen and how many saved accounts were at risk. <b>Next:</b> If exposure is reported, advise the account owner to change reused passwords from a clean device, starting with email and banking, and enable MFA. If the source is unavailable, you will be told plainly instead of shown a guess.
-{% elif key == "attack_surface" %}<b>Enter:</b> Your organization's domain. <b>Review:</b> The combined inventory and available discovery results. <b>Next:</b> Confirm asset ownership and investigate unexpected assets through an approved process.
-{% elif key == "cve" %}<b>Enter:</b> A domain or technology target supported by this module. <b>Review:</b> Evidence-backed vulnerability intelligence. <b>Next:</b> Match versions and configurations carefully; a CVE match is not automatically an exploitable vulnerability.
-{% elif key == "compare" %}<b>Enter:</b> Two domains separated by a comma, for example example.com,example.org. <b>Review:</b> Side-by-side differences. <b>Next:</b> Compare only sites you are authorized to assess.
-{% elif key == "port" %}<b>Enter:</b> An IP address or host approved for testing. <b>Review:</b> The limited TCP service-identification results. <b>Next:</b> Keep scans within the written scope and avoid disruptive testing.
-{% elif key == "deep_scan" %}<b>Enter:</b> A domain you own or are authorized to assess. <b>Review:</b> The grouped deep-scan sections: registration, certificate transparency, DNS, HTTP security headers, technology and archive history. <b>Note:</b> Uses only public passive sources; one source failing never blocks the others.\n{% else %}<b>Enter:</b> The target requested by the field. <b>Review:</b> The returned evidence and any warnings. <b>Next:</b> Confirm authorization and validate findings before acting.
-{% endif %}
-</div></details>
-{% if not locked %}<form class="scan-form" data-tool="{{ key }}"><input name="target" placeholder="{% if key=='phone' %}+2348012345678{% elif key=='ip' %}8.8.8.8{% elif key=='email_review' %}name@example.com{% elif key=='breach' %}name@example.com{% elif key=='compare' %}example.com,example.org{% else %}example.com{% endif %}" required><label class="authorization"><input type="checkbox" name="authorized" required> I own this target or have permission to assess it.</label><button class="btn small primary">Run check</button></form>{% else %}<a class="btn small ghost" href="#plans">Unlock tool</a>{% endif %}<div class="result" data-scan-result aria-live="polite"></div></article>{% endfor %}</div>
-{% if tool_names|length > 1 %}<button type="button" class="btn small ghost" id="tools-toggle" aria-expanded="false">Browse all {{ tool_names|length }} tools</button>{% endif %}
+{% for key,name in tool_names.items() %}
+{% set locked = (key in pro_tools and plans[current_user.plan].rank < 1) or (key in plus_tools and plans[current_user.plan].rank < 2) %}
+<article class="tool-card{% if loop.index > 4 %} tool-extra{% endif %}"{% if loop.index > 4 %} hidden{% endif %}>
+  <div class="tool-top">
+    <span class="tool-icon">{{ loop.index|string }}</span>
+    {% if key in plus_tools and plans[current_user.plan].rank < 2 %}<span class="badge plus">PRO PLUS</span>
+    {% elif key in pro_tools and plans[current_user.plan].rank < 1 %}<span class="badge">PRO</span>{% endif %}
+  </div>
+  <h3>{{ name }}</h3>
+  <p class="tool-plain">
+    {% if key == "domain" %}Checks common website protections, certificates and cookies.
+    {% elif key == "subdomains" %}Finds additional hostnames linked to your domain.
+    {% elif key == "email" %}Checks mail delivery, sender authentication and anti-spoofing records.
+    {% elif key == "dns" %}Looks up records used by websites, email and service discovery.
+    {% elif key == "technology" %}Identifies software and platform signals visible on your website.
+    {% elif key == "ip" %}Shows public IP address ownership and registration details.
+    {% elif key == "phone" %}Checks number format, region and available carrier details.
+    {% elif key == "email_review" %}Checks an email address and its domain’s sender protections.
+    {% elif key == "breach" %}Checks available reports for accounts exposed by credential-stealing malware.
+    {% elif key == "attack_surface" %}Combines domain and hostname discovery with available service checks.
+    {% elif key == "cve" %}Matches product and version evidence to public vulnerability reports.
+    {% elif key == "compare" %}Compares public security signals from two domains.
+    {% elif key == "port" %}Identifies limited services responding on an approved host.
+    {% elif key == "deep_scan" %}Summarizes domain records, certificates, web protections and archive history.
+    {% else %}Runs a defensive intelligence check.{% endif %}
+  </p>
+  {% if not locked %}
+  <form class="scan-form" data-tool="{{ key }}">
+    <input name="target" aria-label="Target for {{ name }}" placeholder="{% if key=='phone' %}+2348012345678{% elif key=='ip' %}8.8.8.8{% elif key=='email_review' %}name@example.com{% elif key=='breach' %}name@example.com{% elif key=='compare' %}example.com,example.org{% else %}example.com{% endif %}" required>
+    <label class="authorization"><input type="checkbox" name="authorized" required> I have permission to assess this target.</label>
+    <button class="btn small primary" type="submit">Run check</button>
+  </form>
+  {% else %}
+  <a class="btn small ghost" href="#plans">Unlock tool</a>
+  {% endif %}
+  <div class="result" data-scan-result aria-live="polite"></div>
+</article>
+{% endfor %}
+</div>
+{% if tool_names|length > 4 %}<button type="button" class="btn small ghost" id="tools-toggle" aria-expanded="false">View all security tools</button>{% endif %}
 </section>
 
 <details class="panel dashboard-disclosure" id="plans-panel">

@@ -1,55 +1,51 @@
 {% extends "base.html" %}
 {% block title %}Interaction Board · CyberLord{% endblock %}
 {% block page_styles %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/interaction-board.css') }}?v=20261201-board">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/interaction-board.css') }}?v=20261203-board-professional">
 {% endblock %}
 {% block content %}
 <div class="community-page">
   <header class="community-hero">
     <div class="community-hero-copy">
       <div class="eyebrow">CYBERLORD COMMUNITY</div>
-      <h1>Learn together.<br><span>Build with confidence.</span></h1>
-      <p>Ask a thoughtful question, share a lesson learned, or show what you are building. Keep discussions practical, respectful and safe.</p>
-      <a class="btn primary" href="#new-discussion">Start a discussion <span aria-hidden="true">→</span></a>
-    </div>
-    <div class="community-stats" aria-label="Community activity">
-      <div><strong>{{ posts|length }}</strong><span>Recent discussions</span></div>
-      <div><strong>{{ reply_counts.values()|sum }}</strong><span>Helpful replies</span></div>
-      <div><strong>6</strong><span>Topics to explore</span></div>
+      <h1>Interaction Board</h1>
+      <p>Ask questions, share insights and discuss cybersecurity projects with members.</p>
+      <a class="btn primary" href="#new-discussion" data-board-compose-open>New discussion <span aria-hidden="true">→</span></a>
     </div>
   </header>
 
   <div class="community-layout">
-    <aside class="community-compose panel" id="new-discussion">
-      <div class="community-card-heading">
+    <details class="community-compose panel" id="new-discussion">
+      <summary class="community-compose-summary">
         <span class="community-heading-icon" aria-hidden="true">＋</span>
-        <div><div class="eyebrow">YOUR COMMUNITY</div><h2>Start a discussion</h2></div>
+        <span class="community-compose-title"><span class="eyebrow">COMMUNITY</span><strong>Start a discussion</strong></span>
+        <span class="community-compose-mark" aria-hidden="true">+</span>
+      </summary>
+      <div class="community-compose-content">
+        <p class="muted">Share a question or practical insight.</p>
+        <form method="post" action="{{ url_for('interaction_board_new') }}" enctype="multipart/form-data">
+          <label for="board-title">Title</label>
+          <input id="board-title" name="title" maxlength="140" minlength="5" placeholder="What would you like to discuss?" required>
+          <label for="board-category">Topic</label>
+          <select id="board-category" name="category">
+            <option>General</option><option>Learning</option><option>Tools</option>
+            <option>Web Security</option><option>Networking</option><option>Project Showcase</option>
+          </select>
+          <label for="board-body">Message</label>
+          <textarea id="board-body" name="body" rows="6" minlength="10" maxlength="5000" placeholder="Add the details members need to respond…" required></textarea>
+          <label for="board-image">Image <span class="muted">(optional)</span></label>
+          <input id="board-image" name="image" type="file" accept="image/jpeg,image/png,image/webp">
+          <p class="community-upload-note">JPEG, PNG or WebP · 5 MB maximum.</p>
+          <p class="community-guidance">Do not share credentials, private information or unapproved target details.</p>
+          <button class="btn primary full" type="submit">Publish discussion</button>
+        </form>
       </div>
-      <p class="muted">Share enough detail to help other members understand and respond.</p>
-      <form method="post" action="{{ url_for('interaction_board_new') }}">
-        <label for="board-title">Discussion title</label>
-        <input id="board-title" name="title" maxlength="140" minlength="5" placeholder="What would you like to discuss?" required>
-        <label for="board-category">Topic</label>
-        <select id="board-category" name="category">
-          <option>General</option><option>Learning</option><option>Tools</option>
-          <option>Web Security</option><option>Networking</option><option>Project Showcase</option>
-        </select>
-        <label for="board-body">Your message</label>
-        <textarea id="board-body" name="body" rows="6" minlength="10" maxlength="5000" placeholder="Share your question, experience or discovery…" required></textarea>
-        <button class="btn primary full" type="submit">Publish discussion</button>
-      </form>
-      <div class="community-guidance">
-        <strong>Keep it constructive</strong>
-        <p>Do not post passwords, private information, or details that could put someone else’s systems at risk. Only discuss work you are authorized to do.</p>
-      </div>
-    </aside>
+    </details>
 
     <section class="community-feed" aria-labelledby="discussion-heading">
       <header class="community-feed-header">
         <div>
-          <div class="eyebrow">MEMBER CONVERSATIONS</div>
-          <h2 id="discussion-heading">Latest discussions</h2>
-          <p class="muted">Questions and ideas shared by CyberLord members.</p>
+          <h2 id="discussion-heading">Recent discussions</h2>
         </div>
         <span class="community-count">{{ posts|length }} recent</span>
       </header>
@@ -78,6 +74,9 @@
           </div>
           <h3><a href="{{ url_for('interaction_thread', post_id=post.id) }}">{{ post.title }}</a></h3>
           <p class="community-post-excerpt">{{ post.body[:280] }}{% if post.body|length > 280 %}…{% endif %}</p>
+          {% if post.id in image_post_ids %}
+          <img class="community-post-image" src="{{ url_for('interaction_board_image', post_id=post.id) }}" alt="Image attached to this discussion" loading="lazy" decoding="async">
+          {% endif %}
           <footer class="community-post-footer">
             <span class="community-author"><span class="community-avatar" aria-hidden="true">{{ author[:1]|upper }}</span><span>Posted by <strong>{{ author }}</strong></span></span>
             <a class="community-replies" href="{{ url_for('interaction_thread', post_id=post.id) }}">
@@ -87,10 +86,9 @@
         </article>
         {% else %}
         <div class="community-empty" id="board-empty">
-          <span class="community-empty-icon" aria-hidden="true">✦</span>
-          <h3>Be the first to start a conversation</h3>
-          <p>Ask a question or share a useful learning note with the community.</p>
-          <a class="btn primary" href="#new-discussion">Create the first discussion</a>
+          <h3>No discussions yet</h3>
+          <p>Start the first conversation with the community.</p>
+          <a class="btn primary" href="#new-discussion" data-board-compose-open>New discussion</a>
         </div>
         {% endfor %}
       </div>
@@ -100,5 +98,5 @@
 </div>
 {% endblock %}
 {% block page_scripts %}
-<script src="{{ url_for('static', filename='js/interaction-board.js') }}?v=20261201-board"></script>
+<script src="{{ url_for('static', filename='js/interaction-board.js') }}?v=20261203-board-professional"></script>
 {% endblock %}

@@ -1,102 +1,96 @@
 {% extends "base.html" %}
 {% block title %}{{ lesson.title }} · CyberLord Academy{% endblock %}
 {% block page_styles %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/academy-workspace.css') }}?v=20261201-lesson-clarity">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/academy-workspace.css') }}?v=20261203-academy-professional">
 {% endblock %}
 {% block content %}
 <div class="academy-lesson-page">
   <header class="lesson-intro">
     <a class="back-link" href="{{ url_for('academy') }}">← Back to Academy</a>
-    <div class="eyebrow">{{ course.title if course else 'Academy' }} · {{ lesson.level }} · {{ lesson.time }}</div>
+    <div class="eyebrow">{{ course.title if course else 'Academy' }}</div>
     <h1>{{ lesson.title }}</h1>
     <p>{{ lesson.desc }}</p>
-    <div class="lesson-intro-tags"><span>{{ lesson.level|title }}</span><span>{{ lesson.time }} read</span><span>{{ questions|length }} practice questions</span></div>
+    <div class="lesson-intro-tags"><span>{{ lesson.level|title }}</span><span>{{ lesson.time }}</span><span>{{ questions|length }} questions</span></div>
   </header>
 
   <div class="lesson-layout lesson-workspace">
     <article class="lesson-content">
       <section class="lesson-block" id="lesson-goals">
-        <div class="eyebrow">START WITH THE GOALS</div>
-        <h2>What you will learn</h2>
-        <p class="lesson-section-lead">By the end of this lesson, you should be able to:</p>
+        <h2>Learning outcomes</h2>
         <ul class="objective-list">{% for objective in lesson.objectives %}<li>{{ objective }}</li>{% endfor %}</ul>
       </section>
 
       <figure class="lesson-figure">
         <img class="lesson-hero-img" src="{{ url_for('static', filename='academy/' + lesson.image) }}" alt="{{ lesson.title }} lesson diagram" loading="lazy" decoding="async">
-        <figcaption>Lesson diagram · Use it as a visual guide while you read the explanation below.</figcaption>
       </figure>
 
       <section class="lesson-block lesson-reading" id="lesson-notes">
-        <div class="eyebrow">THE CONCEPTS, STEP BY STEP</div>
-        <h2>Lesson explained</h2>
-        <p class="lesson-section-lead">Read one idea at a time. The key terms and examples are explained in plain language.</p>
+        <h2>Lesson notes</h2>
+        <div class="lesson-prose">
         {% for paragraph in lesson.content %}
-        <article class="lesson-step">
-          <span class="lesson-step-number" aria-hidden="true">{{ "%02d"|format(loop.index) }}</span>
-          <div><h3>Key idea {{ loop.index }}</h3><p>{{ paragraph }}</p></div>
-        </article>
+        <p>{{ paragraph }}</p>
         {% endfor %}
+        </div>
       </section>
 
       <section class="lesson-exercise" id="lesson-exercise">
-        <div class="eyebrow">PUT IT INTO PRACTICE</div>
-        <h2>Try this exercise</h2>
+        <h2>Apply it</h2>
         <p>{{ lesson.exercise }}</p>
       </section>
       <aside class="lesson-safety-note">
-        <strong>Practise responsibly</strong>
-        <p>Use your own lab or systems where you have explicit permission. Record what you observe and avoid claiming more than your evidence supports.</p>
+        <strong>Responsible practice</strong>
+        <p>Use a lab or systems you are authorized to assess.</p>
       </aside>
     </article>
 
     <aside class="lesson-sidebar">
       <nav class="lesson-map" aria-label="Lesson sections">
-        <div class="eyebrow">IN THIS LESSON</div>
-        <a href="#lesson-goals">Learning goals</a>
-        <a href="#lesson-notes">Lesson explanation</a>
-        <a href="#lesson-exercise">Practice exercise</a>
+        <div class="eyebrow">ON THIS PAGE</div>
+        <a href="#lesson-goals">Learning outcomes</a>
+        <a href="#lesson-notes">Lesson notes</a>
+        <a href="#lesson-exercise">Apply it</a>
         <a href="#quiz-card">Knowledge check</a>
       </nav>
 
-      <aside class="tutor-card" data-lesson="{{ lesson.slug }}">
-        <div class="eyebrow">NEED A HAND?</div>
-        <h2>Ask the tutor</h2>
-        <p class="muted">Ask a question about this lesson. The tutor includes the lesson context in its reply.</p>
-        <a class="tutor-full-link" href="{{ url_for('tutor', lesson=lesson.slug) }}">Open the full tutor →</a>
-        <div class="tutor-messages" aria-live="polite"></div>
-        <form class="tutor-form">
-          <input type="text" placeholder="Ask about {{ lesson.title }}…" aria-label="Ask the tutor about this lesson">
-          <input type="file" class="tutor-image-input" accept="image/png,image/jpeg,image/webp" multiple hidden>
-          <button type="button" class="btn tutor-image-attach" aria-label="Attach an image">📎 Image</button>
-          <button class="btn primary" type="submit">Send</button>
-          <button type="button" class="btn voice-toggle" data-voice-toggle aria-pressed="false" aria-label="Listen to the tutor reply" title="Listen to the reply">🔈</button>
-          <button type="button" class="btn mic-btn" data-mic-btn aria-label="Press and hold to talk" title="Press and hold to talk — release to send">🎙</button>
-        </form>
-        <div class="tutor-lock" id="tutor-lock" hidden>
-          <h3>Free tutor limit reached</h3>
-          <p>Unlock Tutor Pro (₦6,300 / 30 days · Paystack checkout) to keep asking the tutor.</p>
-          <a class="btn primary" href="{{ url_for('dashboard') }}#plans">Unlock Tutor Pro</a>
+      <details class="tutor-card lesson-tutor" data-lesson="{{ lesson.slug }}">
+        <summary class="lesson-tutor-summary">Lesson tutor <span>Ask a question</span></summary>
+        <div class="lesson-tutor-content">
+          <a class="tutor-full-link" href="{{ url_for('tutor', lesson=lesson.slug) }}">Open full tutor →</a>
+          <div class="tutor-messages" aria-live="polite"></div>
+          <form class="tutor-form">
+            <input type="text" placeholder="Ask about {{ lesson.title }}…" aria-label="Ask the tutor about this lesson">
+            <input type="file" class="tutor-image-input" accept="image/png,image/jpeg,image/webp" multiple hidden>
+            <button type="button" class="btn tutor-image-attach" aria-label="Attach an image">📎 Image</button>
+            <button class="btn primary" type="submit">Send</button>
+            <button type="button" class="btn voice-toggle" data-voice-toggle aria-pressed="false" aria-label="Listen to the tutor reply" title="Listen to the reply">🔈</button>
+            <button type="button" class="btn mic-btn" data-mic-btn aria-label="Press and hold to talk" title="Press and hold to talk — release to send">🎙</button>
+          </form>
+          <div class="tutor-lock" id="tutor-lock" hidden>
+            <h3>Free tutor limit reached</h3>
+            <p>Unlock Tutor Pro (₦6,300 / 30 days · Paystack checkout) to keep asking the tutor.</p>
+            <a class="btn primary" href="{{ url_for('dashboard') }}#plans">Unlock Tutor Pro</a>
+          </div>
         </div>
-      </aside>
+      </details>
     </aside>
   </div>
 
   <section class="quiz-card lesson-quiz" id="quiz-card" aria-labelledby="quiz-heading">
-    <div class="eyebrow">CHECK WHAT YOU HAVE LEARNED</div>
+    <div class="eyebrow">KNOWLEDGE CHECK</div>
     <h2 id="quiz-heading">Knowledge check</h2>
-    <p class="muted">Answer each question, review any that you want to change, then submit. Your progress is saved after you submit your answers.</p>
+    <p class="muted">{{ questions|length }} questions. Choose an answer for each; your best score is saved when you submit.</p>
     <div class="quiz-stepper" data-quiz-stepper>
       <div class="quiz-progress-track" role="progressbar" aria-label="Knowledge check progress" aria-valuemin="1" aria-valuemax="{{ questions|length }}" aria-valuenow="1"><span data-quiz-progress></span></div>
       <p class="quiz-status" data-quiz-status>Question 1 of {{ questions|length }} · 0 answered</p>
     </div>
     <form method="post" data-quiz-form>
       {% for question in questions %}
-      <div class="quiz-question" data-quiz-question="{{ loop.index0 }}" {% if loop.index0 > 0 %}hidden{% endif %}>
+      {% set question_index = loop.index0 %}
+      <div class="quiz-question" data-quiz-question="{{ question_index }}" {% if question_index > 0 %}hidden{% endif %}>
         <h3>Question {{ loop.index }}</h3>
         <p class="quiz-question-prompt">{{ question.question }}</p>
         {% for choice in question.choices %}
-        <label class="quiz-choice"><input type="radio" name="answer_{{ loop.index0 }}" value="{{ loop.index0 }}" required><span>{{ choice }}</span></label>
+        <label class="quiz-choice"><input type="radio" name="answer_{{ question_index }}" value="{{ loop.index0 }}" required><span>{{ choice }}</span></label>
         {% endfor %}
         {% if result %}
         <div class="quiz-result {{ 'correct' if result.answers.get(loop.index0) == question.answer else 'incorrect' }}">

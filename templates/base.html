@@ -3,10 +3,10 @@
 <meta name="description" content="{% block description %}Free website security check and email leak test. Scan domains, check breaches and secure your site with CyberLord.{% endblock %}">
 <meta name="robots" content="{% block robots %}index, follow{% endblock %}">
 <meta name="msvalidate.01" content="B6A86AAD7AFC8D27DE2B4377654836B8" />
-<meta name="theme-color" id="theme-color-meta" content="#f4f7fb">
-<link rel="icon" type="image/svg+xml" href="{{ url_for('static',filename='favicon.svg') }}?v=20261201-brand">
-<link rel="apple-touch-icon" href="{{ url_for('static',filename='favicon-180.png') }}?v=20261201-brand">
-<script>(function(){try{var t=localStorage.getItem('cl-theme');if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;}else{document.documentElement.dataset.theme='light';}}catch(e){document.documentElement.dataset.theme='light';}try{var m=document.getElementById('theme-color-meta');if(m){m.content=document.documentElement.dataset.theme==='light'?'#f4f7fb':'#0b1220';}}catch(e){}})();</script>
+<meta name="theme-color" id="theme-color-meta" content="#f4f6f6">
+<link rel="icon" type="image/svg+xml" href="{{ url_for('static',filename='favicon.svg') }}?v=20261203-brand">
+<link rel="apple-touch-icon" href="{{ url_for('static',filename='favicon-180.png') }}?v=20261203-brand">
+<script>(function(){try{var t=localStorage.getItem('cl-theme');if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;}else{document.documentElement.dataset.theme='light';}}catch(e){document.documentElement.dataset.theme='light';}try{var m=document.getElementById('theme-color-meta');if(m){m.content=document.documentElement.dataset.theme==='light'?'#f4f6f6':'#11191b';}}catch(e){}})();</script>
 <link rel="canonical" href="{% block canonical %}{{ request.url }}{% endblock %}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="CyberLord">
@@ -25,13 +25,13 @@
 <link rel="stylesheet" href="{{ url_for('static',filename='quiz.css') }}">
 <link rel="stylesheet" href="{{ url_for('static',filename='css/tokens.css') }}">
 <link rel="stylesheet" href="{{ url_for('static',filename='css/components.css') }}">
-<link rel="stylesheet" href="{{ url_for('static',filename='css/professional.css') }}?v=20261201-motion">
+<link rel="stylesheet" href="{{ url_for('static',filename='css/professional.css') }}?v=20261203-professional">
 <link rel="stylesheet" href="{{ url_for('static',filename='css/ai-workspace.css') }}?v=20261201-ai">
 {% block page_styles %}{% endblock %}
 <style>.brand{display:flex;align-items:center;gap:10px}.brand-logo{width:42px;height:42px;object-fit:contain;display:block}.brand small{display:block;font-size:.62rem;letter-spacing:.13em;opacity:.72;margin-top:2px}@media(max-width:700px){.brand-logo{width:34px;height:34px}}</style>
 </head><body class="{% block body_class %}{% endblock %}">
 <header class="top">
-  <a class="brand" href="{{ url_for('index') }}"><img class="brand-logo" src="{{ url_for('static',filename='favicon.svg') }}?v=20261201-brand" alt="" aria-hidden="true"><span>CyberLord <small>DOMAIN INTELLIGENCE</small></span></a>
+  <a class="brand" href="{{ url_for('index') }}"><img class="brand-logo" src="{{ url_for('static',filename='favicon.svg') }}?v=20261203-brand" alt="" aria-hidden="true"><span>CyberLord <small>DOMAIN INTELLIGENCE</small></span></a>
   <nav aria-label="Main navigation">
     <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch between light and dark theme" aria-pressed="false" title="Switch between light and dark theme"><span class="icon-moon" aria-hidden="true">☾</span><span class="icon-sun" aria-hidden="true">☀</span></button>
     {% if current_user.is_authenticated %}
@@ -62,8 +62,8 @@
     <a href="{{ url_for('about') }}">About</a><a href="{{ url_for('founder') }}">Founder</a><a href="{{ url_for('pricing') }}">Pricing</a><a href="{{ url_for('privacy') }}">Privacy Policy</a><a href="{{ url_for('terms') }}">Terms of Service</a><a href="{{ url_for('refund_policy') }}">Refund Policy</a><a href="{{ url_for('contact') }}">Contact</a><a href="{{ url_for('faq') }}">FAQ</a><a href="{{ url_for('guide_email_compromised') }}">Check If Your Email Is Compromised</a><a href="{{ url_for('guide_website_security') }}">Free Website Security Check</a><a href="{{ url_for('guide_spf_dmarc') }}">SPF and DMARC Setup Guide</a>
   </span>
 </footer>
-<script src="{{ url_for('static',filename='js/theme.js') }}"></script>
-<script src="{{ url_for('static',filename='app.js') }}?v=20261201-lesson-clarity"></script>
+<script src="{{ url_for('static',filename='js/theme.js') }}?v=20261203-theme-polish"></script>
+<script src="{{ url_for('static',filename='app.js') }}?v=20261203-tools-layout"></script>
 <script src="{{ url_for('static',filename='voice.js') }}?v=20261201-ai-interface"></script>
 <script src="{{ url_for('static',filename='report.js') }}"></script>
 <script src="{{ url_for('static',filename='js/site-motion.js') }}?v=20261201-motion"></script>

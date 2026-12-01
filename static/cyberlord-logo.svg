@@ -1,12 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 170" role="img" aria-labelledby="title desc">
   <title id="title">CyberLord</title>
-  <desc id="desc">A simple shield and C monogram beside the CyberLord Domain Intelligence wordmark.</desc>
+  <desc id="desc">A shield and C monogram with a small gold signal point beside the CyberLord Domain Intelligence wordmark.</desc>
   <g transform="translate(8 5)">
-    <path d="M72 8 130 29v45c0 39-23 67-58 83C37 141 14 113 14 74V29z" fill="#122629"/>
-    <path d="M72 15 123 33v41c0 33-19 57-51 73C40 131 21 107 21 74V33z" fill="none" stroke="#48a39b" stroke-width="5" stroke-linejoin="round"/>
-    <path d="M98 49a36 36 0 1 0 0 47" fill="none" stroke="#f4f7f6" stroke-width="14" stroke-linecap="round"/>
+    <path d="M72 8 130 29v45c0 39-23 67-58 83C37 141 14 113 14 74V29z" fill="#14272c"/>
+    <path d="M72 15 123 33v41c0 33-19 57-51 73C40 131 21 107 21 74V33z" fill="none" stroke="#61b2a8" stroke-width="5" stroke-linejoin="round"/>
+    <path d="M98 49a36 36 0 1 0 0 47" fill="none" stroke="#f5f7f4" stroke-width="14" stroke-linecap="round"/>
+    <circle cx="98" cy="49" r="5" fill="#d7ad70"/>
   </g>
   <text x="165" y="91" fill="#1b2b30" font-family="Segoe UI,Arial,Helvetica,sans-serif" font-size="57" font-weight="700" letter-spacing=".5">CyberLord</text>
-  <path d="M166 111h392" stroke="#48a39b" stroke-width="2"/>
+  <path d="M166 111h392" stroke="#61b2a8" stroke-width="2"/>
   <text x="167" y="139" fill="#64767a" font-family="Segoe UI,Arial,Helvetica,sans-serif" font-size="16" font-weight="650" letter-spacing="4">DOMAIN INTELLIGENCE</text>
 </svg>

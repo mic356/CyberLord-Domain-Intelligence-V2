@@ -5,10 +5,10 @@
 }
 
 .community-hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(240px, 0.6fr);
+  display: flex;
   gap: clamp(24px, 5vw, 64px);
-  align-items: end;
+  align-items: center;
+  justify-content: space-between;
   padding: clamp(24px, 4vw, 48px);
   border: 1px solid var(--line);
   border-radius: 20px;
@@ -20,9 +20,9 @@
 
 .community-hero h1 {
   margin: 10px 0;
-  font-size: clamp(2.4rem, 5vw, 4.1rem);
+  font-size: clamp(2rem, 4vw, 3.2rem);
   line-height: 1.05;
-  letter-spacing: -0.045em;
+  letter-spacing: -0.035em;
 }
 
 .community-hero h1 span {
@@ -39,29 +39,6 @@
   margin-top: 12px;
 }
 
-.community-stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.community-stats > div {
-  display: grid;
-  align-content: start;
-  gap: 4px;
-  min-width: 0;
-  padding: 14px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: color-mix(in srgb, var(--surface) 75%, transparent);
-}
-
-.community-stats strong {
-  color: var(--accent);
-  font-size: 1.45rem;
-}
-
-.community-stats span,
 .community-count {
   color: var(--text-soft);
   font-size: 0.78rem;
@@ -88,9 +65,59 @@
 }
 
 .community-compose {
-  position: sticky;
-  top: 90px;
-  padding: 22px;
+  position: static;
+  padding: 0;
+  overflow: hidden;
+}
+
+.community-compose-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.community-compose-summary::-webkit-details-marker {
+  display: none;
+}
+
+.community-compose-title {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+
+.community-compose-title strong {
+  color: var(--text);
+  font-size: 1rem;
+}
+
+.community-compose-mark {
+  color: var(--accent);
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.community-compose[open] .community-compose-mark {
+  transform: rotate(45deg);
+}
+
+.community-compose-content {
+  padding: 0 18px 18px;
+  border-top: 1px solid var(--line);
+}
+
+.community-compose-content > p:first-child {
+  margin: 14px 0 4px;
+  font-size: 0.85rem;
+}
+
+.community-compose-summary:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--accent) 50%, transparent);
+  outline-offset: -3px;
 }
 
 .community-card-heading {
@@ -163,27 +190,38 @@
   color: var(--text);
 }
 
+.community-compose input[type="file"] {
+  padding: 9px;
+  font-size: 0.8rem;
+}
+
+.community-compose input[type="file"]::file-selector-button {
+  margin-right: 10px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.community-upload-note {
+  margin: 6px 0 0;
+  color: var(--text-soft);
+  font-size: 0.75rem;
+  line-height: 1.5;
+}
+
 .community-compose .btn {
   margin-top: 14px;
 }
 
 .community-guidance {
-  margin-top: 20px;
-  padding: 14px;
-  border-left: 3px solid var(--accent);
-  border-radius: 0 10px 10px 0;
-  background: var(--surface-2);
-}
-
-.community-guidance strong {
-  font-size: 0.85rem;
-}
-
-.community-guidance p {
-  margin: 5px 0 0;
+  margin: 9px 0 0;
   color: var(--text-soft);
-  font-size: 0.8rem;
-  line-height: 1.55;
+  font-size: 0.76rem;
+  line-height: 1.45;
 }
 
 .community-feed {
@@ -312,6 +350,18 @@
   overflow-wrap: anywhere;
 }
 
+.community-post-image {
+  display: block;
+  width: min(100%, 420px);
+  max-height: 260px;
+  margin-top: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface-2);
+  object-fit: contain;
+  object-position: left center;
+}
+
 .community-post-footer {
   flex-wrap: wrap;
   margin-top: 15px;
@@ -410,6 +460,22 @@
   font-size: 0.86rem;
 }
 
+.community-thread-attachment {
+  margin: 24px 0 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: var(--surface);
+}
+
+.community-thread-attachment img {
+  display: block;
+  width: 100%;
+  max-height: 620px;
+  border-radius: 8px;
+  object-fit: contain;
+}
+
 .community-thread-body {
   margin-top: 20px;
   color: var(--text);
@@ -481,17 +547,13 @@
 
 @media (max-width: 850px) {
   .community-hero {
-    grid-template-columns: 1fr;
-    align-items: start;
+    align-items: flex-start;
   }
 
   .community-layout {
     grid-template-columns: 1fr;
   }
 
-  .community-compose {
-    position: static;
-  }
 }
 
 @media (max-width: 540px) {
@@ -499,16 +561,8 @@
     padding: 22px;
   }
 
-  .community-stats {
-    gap: 7px;
-  }
-
-  .community-stats > div {
-    padding: 10px 8px;
-  }
-
-  .community-stats span {
-    font-size: 0.68rem;
+  .community-hero {
+    display: block;
   }
 
   .community-filters {

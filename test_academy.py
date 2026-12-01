@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Academy course platform tests. Run: python3 test_academy.py"""
-import os, sys
+import os, re, sys
 os.environ["DATABASE_URL"] = "sqlite:///" + os.path.abspath("test_academy.db")
 if os.path.exists("test_academy.db"):
     os.remove("test_academy.db")
@@ -46,6 +46,17 @@ plus = make_user("plus@test.local", "pro_plus")
 
 # free user
 login("free@test.local")
+r = c.get("/dashboard")
+dashboard_body = r.get_data(as_text=True)
+tool_cards = re.findall(r'<article class="tool-card[^"]*"[^>]*>', dashboard_body)
+visible_tool_cards = [tag for tag in tool_cards if " hidden" not in tag]
+check("dashboard shows four tools before expansion", r.status_code == 200 and len(visible_tool_cards) == 4)
+check("tool cards no longer repeat long usage guides", "How to use this tool" not in dashboard_body)
+r = c.get("/interaction-board")
+board_body = r.get_data(as_text=True)
+check("board uses a collapsible composer and discussion feed",
+      r.status_code == 200 and 'class="community-compose panel"' in board_body
+      and 'id="board-post-list"' in board_body)
 r = c.get("/academy")
 check("free /academy 200", r.status_code == 200, str(r.status_code))
 body = r.get_data(as_text=True)
@@ -56,13 +67,28 @@ check("free course shows Start/Review", "Start lesson" in body)
 check("locked course shows upgrade card + plan", "PRO PLUS" in body and "/dashboard#plans" in body)
 check("lesson diagrams referenced", "academy/nmap-fundamentals.svg" in body)
 check("human course cover referenced", "academy/course-foundations.jpg" in body)
-check("course progress bar shown", "lessons complete" in body)
+check("course progress bar shown", "Course progress" in body and 'role="progressbar"' in body)
 # lesson gating
 r = c.get("/academy/nmap-fundamentals")
 check("free user course1 lesson 200", r.status_code == 200, str(r.status_code))
-check("lesson has image", "academy/nmap-fundamentals.svg" in r.get_data(as_text=True))
-check("lesson has objectives", "What you will learn" in r.get_data(as_text=True))
-check("lesson has tutor panel", "Ask the tutor" in r.get_data(as_text=True))
+lesson_body = r.get_data(as_text=True)
+check("lesson has image", "academy/nmap-fundamentals.svg" in lesson_body)
+check("lesson has objectives", "Learning outcomes" in lesson_body)
+check("lesson has tutor panel", "Lesson tutor" in lesson_body)
+radio_groups = re.findall(
+    r'<div class="quiz-question" data-quiz-question="(\d+)"[^>]*>(.*?)</div>',
+    lesson_body,
+    re.S,
+)
+radio_groups_valid = len(radio_groups) == len(appmod.ACADEMY_LESSONS[
+    next(i for i, lesson in enumerate(appmod.ACADEMY_LESSONS) if lesson["slug"] == "nmap-fundamentals")
+]["questions"])
+for question_index, markup in radio_groups:
+    radios = re.findall(r'<input type="radio" name="([^"]+)" value="([^"]+)"', markup)
+    radio_groups_valid = radio_groups_valid and bool(radios) and all(
+        name == "answer_" + question_index for name, _ in radios
+    ) and [int(value) for _, value in radios] == list(range(len(radios)))
+check("quiz choices use one radio group per question", radio_groups_valid)
 r = c.get("/academy/xss-explained")
 check("free user PRO lesson blocked 403", r.status_code == 403, str(r.status_code))
 check("locked page offers upgrade", "View PRO plans" in r.get_data(as_text=True))

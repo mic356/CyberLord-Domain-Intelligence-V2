@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ post.title }} · Interaction Board{% endblock %}
 {% block page_styles %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/interaction-board.css') }}?v=20261201-board">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/interaction-board.css') }}?v=20261203-board-professional">
 {% endblock %}
 {% block content %}
 <div class="community-thread-page">
@@ -11,11 +11,16 @@
     <h1>{{ post.title }}</h1>
     {% set author = authors.get(post.user_id, 'Member') %}
     <div class="community-author"><span class="community-avatar" aria-hidden="true">{{ author[:1]|upper }}</span><span>Posted by <strong>{{ author }}</strong></span></div>
+    {% if post_image %}
+    <figure class="community-thread-attachment">
+      <img src="{{ url_for('interaction_board_image', post_id=post.id) }}" alt="Image attached to this discussion" decoding="async">
+    </figure>
+    {% endif %}
     <div class="community-thread-body">{{ post.body }}</div>
   </article>
 
   <section class="community-reply-section" aria-labelledby="replies-heading">
-    <header class="community-reply-heading"><div><div class="eyebrow">COMMUNITY RESPONSES</div><h2 id="replies-heading">Replies</h2></div><span class="community-count">{{ replies|length }} responses</span></header>
+    <header class="community-reply-heading"><h2 id="replies-heading">Replies</h2><span class="community-count">{{ replies|length }} responses</span></header>
     {% for reply in replies %}
     {% set reply_author = authors.get(reply.user_id, 'Member') %}
     <article class="community-reply">
@@ -30,10 +35,9 @@
     {% endfor %}
 
     <form class="community-reply-form" method="post">
-      <div class="eyebrow">ADD TO THE CONVERSATION</div>
       <label for="reply-body">Your reply</label>
       <textarea id="reply-body" name="body" rows="5" minlength="2" maxlength="3000" placeholder="Write a thoughtful, helpful response…" required></textarea>
-      <div class="community-reply-form-foot"><span>Be respectful. Never include private information or unapproved target details.</span><button class="btn primary" type="submit">Post reply</button></div>
+      <div class="community-reply-form-foot"><span>Do not include credentials or private details.</span><button class="btn primary" type="submit">Post reply</button></div>
     </form>
   </section>
 </div>
