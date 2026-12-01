@@ -1,9 +1,10 @@
 import os, re, json, hmac, hashlib, secrets, socket, ssl, ipaddress, shutil, time, threading, base64, csv, wave
+from concurrent.futures import ThreadPoolExecutor
 
 from decimal import Decimal, InvalidOperation
 from datetime import datetime, timedelta, timezone
 from functools import wraps
-from urllib.parse import urlparse
+from urllib.parse import urljoin, urlparse
 import requests
 import dns.resolver
 import phonenumbers
@@ -386,21 +387,21 @@ TOOL_NAMES = {
     "breach": "Breach Exposure", "attack_surface": "Attack Surface Map",
     "cve": "CVE Intelligence", "compare": "Compare Domains", "port": "Limited Port Scanner", "deep_scan": "Deep Scan"
 }
-TOOL_VISUALS = {
-    "domain": ("http-tls-headers.svg", "HTTP, TLS and website security headers"),
-    "subdomains": ("subdomain-intelligence.svg", "A domain mapped to its public subdomains"),
-    "email": ("spf-dkim-dmarc.svg", "SPF, DKIM and DMARC email authentication"),
-    "dns": ("dns-security.svg", "DNS records and domain controls"),
-    "technology": ("technology-fingerprint.svg", "Technology clues in public website responses"),
-    "ip": ("networking-essentials.svg", "IP addresses and network endpoints"),
-    "phone": ("phone-intelligence.svg", "Phone number format and region metadata"),
-    "email_review": ("phishing-anatomy.svg", "Email sender, link and message indicators"),
-    "breach": ("breach-exposure.svg", "Available breach reports and account-safety steps"),
-    "attack_surface": ("attack-surface-map.svg", "A domain mapped to approved hosts and services"),
-    "cve": ("cve-triage.svg", "CVE triage by product, version, exposure and impact"),
-    "compare": ("domain-comparison.svg", "Side-by-side comparison of public domain signals"),
-    "port": ("nmap-fundamentals.svg", "Open, closed and filtered service ports"),
-    "deep_scan": ("deep-scan.svg", "Combined DNS, TLS, web and archive checks"),
+TOOL_PHOTOS = {
+    "domain": ("domain-security.jpg", "Engineer reviewing systems in a data center"),
+    "subdomains": ("subdomain-intelligence.jpg", "IT team reviewing systems together at a computer"),
+    "email": ("email-security.jpg", "Professional checking a phone while working"),
+    "dns": ("dns-intelligence.jpg", "Network technician working with server cables"),
+    "technology": ("technology-fingerprint.jpg", "Software developers reviewing a computer screen"),
+    "ip": ("ip-intelligence.jpg", "Engineer monitoring equipment in a server room"),
+    "phone": ("phone-intelligence.jpg", "Professional using a phone beside a laptop"),
+    "email_review": ("email-review.jpg", "Person reviewing information on a laptop"),
+    "breach": ("breach-exposure.jpg", "Analyst reviewing documents and digital evidence"),
+    "attack_surface": ("attack-surface.jpg", "Security operations team monitoring a dashboard"),
+    "cve": ("cve-intelligence.jpg", "Engineer reviewing technical information on a screen"),
+    "compare": ("domain-comparison.jpg", "IT professionals comparing information at a workstation"),
+    "port": ("port-inventory.jpg", "IT specialist working with network equipment"),
+    "deep_scan": ("deep-scan.jpg", "Technician checking equipment in a data center"),
 }
 
 class User(UserMixin, db.Model):
@@ -705,11 +706,19 @@ def save_scan(tool, target, result):
     db.session.commit()
 
 def dns_records(domain, record):
+    return dns_lookup(domain, record)["records"]
+
+def dns_lookup(domain, record):
+    """Return DNS answers with a distinct status for absent records and lookup failures."""
     try:
         answers = dns.resolver.resolve(domain, record, lifetime=4)
-        return [str(x) for x in answers]
-    except Exception:
-        return []
+        return {"status": "found", "records": [str(x) for x in answers]}
+    except (dns.resolver.NXDOMAIN, dns.resolver.NoAnswer):
+        return {"status": "not_found", "records": []}
+    except (dns.resolver.LifetimeTimeout, dns.resolver.NoNameservers) as exc:
+        return {"status": "unavailable", "records": [], "reason": str(exc)[:160]}
+    except dns.exception.DNSException as exc:
+        return {"status": "error", "records": [], "reason": str(exc)[:160]}
 
 def public_domain_addresses(domain):
     """Resolve a target and reject private, loopback, link-local and reserved IPs."""
@@ -727,14 +736,38 @@ def public_domain_addresses(domain):
 
 def fetch_site(domain):
     addresses = public_domain_addresses(domain)
-    response = requests.get("https://" + domain, timeout=8, allow_redirects=True,
-        headers={"User-Agent":"CyberLord-Domain-Intelligence/3.0"}, stream=True)
-    # Do not follow a redirect to a private/internal host.
-    final_host = urlparse(response.url).hostname or ""
-    if final_host and final_host != domain:
-        public_domain_addresses(final_host)
-    body = response.raw.read(250000, decode_content=True).decode(response.encoding or "utf-8", errors="replace")
-    return response, body, addresses
+    target_host = domain.lower().rstrip(".")
+    current_url = "https://" + target_host
+    response = None
+    for _ in range(6):
+        response = requests.get(current_url, timeout=8, allow_redirects=False,
+            headers={"User-Agent":"CyberLord-Domain-Intelligence/3.0"}, stream=True)
+        location = response.headers.get("Location")
+        if not response.is_redirect or not location:
+            break
+        next_url = urljoin(response.url or current_url, location)
+        parsed = urlparse(next_url)
+        next_host = (parsed.hostname or "").lower().rstrip(".")
+        try:
+            port = parsed.port
+        except ValueError:
+            break
+        in_scope = next_host == target_host or next_host.endswith("." + target_host)
+        if (parsed.scheme != "https" or parsed.username or parsed.password
+                or port not in (None, 443) or not in_scope):
+            break
+        addresses.extend(public_domain_addresses(next_host))
+        response.close()
+        current_url = next_url
+    else:
+        if response is not None:
+            response.close()
+        raise requests.TooManyRedirects("The target exceeded the safe redirect limit.")
+    try:
+        body = response.raw.read(250000, decode_content=True).decode(response.encoding or "utf-8", errors="replace")
+    finally:
+        response.close()
+    return response, body, sorted(set(addresses))
 
 def tls_details(domain):
     ctx = ssl.create_default_context()
@@ -758,7 +791,7 @@ def http_security(domain):
         cookie_findings.append({"name":cookie.name,"secure":"secure" in raw.lower(),"httponly":"httponly" in raw.lower(),"samesite":"samesite" in raw.lower()})
     findings=[]
     for key in wanted:
-        if not headers.get(key):
+        if not response.is_redirect and not headers.get(key):
             severity = "medium" if key in ("strict-transport-security","content-security-policy","x-content-type-options") else "low"
             findings.append({"severity":severity,"title":"Missing HTTP security header: "+key,"detail":"The final HTTPS response did not include this header.","evidence":None,"fix":"Configure an appropriate value at the web server, reverse proxy or application layer."})
     for item in cookie_findings:
@@ -768,14 +801,22 @@ def http_security(domain):
         "headers":{k:headers.get(k) for k in wanted},"server_header":headers.get("server"),
         "powered_by_header":headers.get("x-powered-by"),"cookies":cookie_findings,
         "content_type":headers.get("content-type"),"content_length":headers.get("content-length"),
+        "redirect_location":response.headers.get("Location") if response.is_redirect else None,
+        "note":"A redirect outside the assessed HTTPS domain was not followed; destination headers were not checked." if response.is_redirect else None,
         "findings":findings,"html_sample_length":len(body)}
 
 def scan_domain(domain):
     result = {"target":domain,"checked_at":datetime.now(timezone.utc).isoformat(),"findings":[],"evidence":{}}
     public_domain_addresses(domain)
+    dns_status = {}
     for record in ["A","AAAA","MX","NS","TXT","CAA","SOA"]:
-        result["evidence"][record] = dns_records(domain, record)
-    if not result["evidence"]["A"] and not result["evidence"]["AAAA"]:
+        lookup = dns_lookup(domain, record)
+        result["evidence"][record] = lookup["records"]
+        dns_status[record] = {key: value for key, value in lookup.items() if key != "records"}
+    result["evidence"]["dns_status"] = dns_status
+    if (not result["evidence"]["A"] and not result["evidence"]["AAAA"]
+            and dns_status["A"]["status"] == "not_found"
+            and dns_status["AAAA"]["status"] == "not_found"):
         result["findings"].append({"severity":"high","title":"No address record returned","detail":"No A or AAAA record was resolved during this check.","fix":"Confirm DNS hosting and publish the intended address record."})
     try:
         result["evidence"]["tls"] = tls_details(domain)
@@ -795,28 +836,68 @@ def scan_domain(domain):
 COMMON_SUBDOMAINS = "www mail webmail smtp imap pop ftp api app admin portal vpn remote login auth sso dev test staging stage beta demo old new shop store blog forum support help docs cdn static assets media img images files download status git gitlab github ci jenkins build m api2 ns1 ns2 mx1 mx2 autodiscover autoconfig mta selector1 selector2".split()
 
 def scan_subdomains(domain):
-    rows=[]
-    for prefix in COMMON_SUBDOMAINS:
-        host=f"{prefix}.{domain}"
-        a=dns_records(host,"A"); aaaa=dns_records(host,"AAAA"); cname=dns_records(host,"CNAME")
-        if a or aaaa or cname:
-            rows.append({"host":host,"A":a,"AAAA":aaaa,"CNAME":cname})
-    return {"target":domain,"count":len(rows),"discovered":rows,"method":"DNS resolution of a curated common-name list","note":"This is not exhaustive and does not attempt zone transfers or brute-force wordlists."}
+    public_domain_addresses(domain)
+    lookup_targets = [
+        (f"{prefix}.{domain}", record)
+        for prefix in COMMON_SUBDOMAINS
+        for record in ("A", "AAAA", "CNAME")
+    ]
+    discovered = {}
+    with ThreadPoolExecutor(max_workers=12) as executor:
+        for host, record, values in executor.map(_resolve_subdomain_record, lookup_targets):
+            discovered.setdefault(host, {"host": host, "A": [], "AAAA": [], "CNAME": []})
+            discovered[host][record] = values
+    rows=[row for row in discovered.values() if row["A"] or row["AAAA"] or row["CNAME"]]
+    ct = _ct_history(domain, attempts=1, timeout=12)
+    ct_hosts = [host for host in ct.get("subdomains", []) if host != domain]
+    resolved_hosts = {row["host"] for row in rows}
+    return {"target":domain,"count":len(rows),"discovered":rows,
+        "certificate_transparency":ct,"certificate_transparency_hosts":ct_hosts,
+        "ct_only_hosts":sorted(set(ct_hosts) - resolved_hosts),
+        "sources":["Public DNS resolution of a curated common-name list","crt.sh Certificate Transparency logs"],
+        "note":"Certificate Transparency names are historical sightings and may no longer resolve. Resolver timeouts can hide active names; DNS checks are not exhaustive. No zone transfers or brute-force wordlists are attempted."}
+
+def _resolve_subdomain_record(target):
+    host, record = target
+    return host, record, dns_records(host, record)
 
 def email_posture(domain):
-    mx=dns_records(domain,"MX"); txt=dns_records(domain,"TXT"); dmarc=dns_records("_dmarc."+domain,"TXT")
-    spf=[x for x in txt if "v=spf1" in x.lower()]
-    policy="none"
-    if dmarc:
-        m=re.search(r"(?:^|;)\s*p\s*=\s*(none|quarantine|reject)",";".join(dmarc),re.I)
-        if m: policy=m.group(1).lower()
+    mx_lookup=dns_lookup(domain,"MX")
+    txt_lookup=dns_lookup(domain,"TXT")
+    dmarc_lookup=dns_lookup("_dmarc."+domain,"TXT")
+    mx=mx_lookup["records"]; txt=txt_lookup["records"]; dmarc=dmarc_lookup["records"]
+    spf=[x for x in txt if re.search(r'(^|[\s"\'])v=spf1(?:\s|$)',x,re.I)]
+    dmarc_tags={}
+    for record in dmarc:
+        tags={}
+        for item in record.strip().strip('"').split(";"):
+            key, separator, value=item.strip().partition("=")
+            if separator:
+                tags[key.strip().lower()]=value.strip()
+        if tags.get("v","").upper()=="DMARC1":
+            dmarc_tags=tags
+            break
+    policy=dmarc_tags.get("p")
+    if policy:
+        policy=policy.lower()
     findings=[]
-    if not mx: findings.append({"severity":"medium","title":"No MX record found","detail":"No mail exchanger was returned for this domain.","fix":"Publish the correct MX records if the domain receives email."})
-    if not spf: findings.append({"severity":"medium","title":"SPF record not found","detail":"No TXT record containing v=spf1 was found at the root domain.","fix":"Publish one SPF policy covering all legitimate senders; avoid multiple SPF records."})
-    if not dmarc: findings.append({"severity":"medium","title":"DMARC record not found","detail":"No _dmarc TXT record was returned.","fix":"Publish a DMARC policy and begin with monitored reporting before enforcement."})
+    if mx_lookup["status"]=="not_found": findings.append({"severity":"medium","title":"No explicit MX record found","detail":"No MX record was returned. Mail delivery may still use the domain's A/AAAA address as an implicit exchanger; confirm the intended mail setup.","fix":"Publish explicit MX records if your mail provider requires them."})
+    if txt_lookup["status"]=="not_found" or (txt_lookup["status"]=="found" and not spf):
+        findings.append({"severity":"medium","title":"SPF record not found","detail":"No TXT record containing v=spf1 was found at the root domain.","fix":"Publish one SPF policy covering all legitimate senders; avoid multiple SPF records."})
+    elif len(spf)>1:
+        findings.append({"severity":"medium","title":"Multiple SPF records found","detail":"More than one SPF policy was returned. Multiple SPF records can cause SPF evaluation to fail.","fix":"Combine authorized senders into a single SPF record."})
+    if dmarc_lookup["status"]=="not_found" or (dmarc_lookup["status"]=="found" and not dmarc_tags):
+        findings.append({"severity":"medium","title":"DMARC record not found","detail":"No valid v=DMARC1 record was returned at _dmarc.","fix":"Publish a DMARC policy and begin with monitored reporting before enforcement."})
     elif policy=="none": findings.append({"severity":"low","title":"DMARC policy is monitoring-only","detail":"The DMARC policy is p=none.","fix":"After reviewing aggregate reports and legitimate senders, consider moving to quarantine or reject."})
+    for label, lookup in (("MX",mx_lookup),("SPF/TXT",txt_lookup),("DMARC",dmarc_lookup)):
+        if lookup["status"] in ("unavailable","error"):
+            findings.append({"severity":"low","title":label+" lookup unavailable","detail":"The DNS resolver could not confirm whether this record exists. It is not reported as missing.","fix":"Retry the check or verify the record with your DNS provider."})
+    selector_lookups={sel:dns_lookup(sel+"._domainkey."+domain,"TXT") for sel in ["default","google","selector1","selector2","s1","s2"]}
     return {"target":domain,"mx":mx,"spf":spf,"root_txt":txt,"dmarc":dmarc,"dmarc_policy":policy,"findings":findings,
-        "dkim_selectors_checked":{sel:dns_records(sel+"._domainkey."+domain,"TXT") for sel in ["default","google","selector1","selector2","s1","s2"]},
+        "dmarc_tags":dmarc_tags,
+        "dns_source_status":{"MX":mx_lookup["status"],"TXT":txt_lookup["status"],"DMARC":dmarc_lookup["status"]},
+        "dkim_selectors_checked":{sel:lookup["records"] for sel,lookup in selector_lookups.items()},
+        "dkim_selector_status":{sel:lookup["status"] for sel,lookup in selector_lookups.items()},
         "note":"DNS-based email posture only. It cannot prove mailbox existence, sender identity or actual delivery."}
 
 # ---------------------------------------------------------------------------
@@ -1024,7 +1105,7 @@ def _rdap_whois(domain):
             out["registrant_country"] = country
     return out
 
-def _ct_history(domain):
+def _ct_history(domain, attempts=3, timeout=25):
     """Certificate Transparency history + subdomain enumeration via crt.sh (keyless).
     crt.sh is rate-limited and frequently times out: retry up to 3 times with
     backoff, then report status 'not_available' honestly. A domain with no CT
@@ -1035,10 +1116,10 @@ def _ct_history(domain):
            "issuers": [], "note": "CT logs are public; absence of entries does not prove a certificate never existed."}
     rows = None
     last_exc = None
-    for attempt in range(3):
+    for attempt in range(max(1, attempts)):
         try:
             r = requests.get("https://crt.sh/", params={"q": "%." + domain, "output": "json"},
-                             headers={"User-Agent": "CyberLord-Deep-Scan/1.0"}, timeout=25)
+                             headers={"User-Agent": "CyberLord-Deep-Scan/1.0"}, timeout=timeout)
             r.raise_for_status()
             parsed = r.json()
             if not isinstance(parsed, list):
@@ -1048,10 +1129,10 @@ def _ct_history(domain):
             break
         except Exception as exc:
             last_exc = exc
-            if attempt < 2:
+            if attempt < attempts - 1:
                 time.sleep(2 + attempt * 3)
     if rows is None:
-        out["reason"] = ("crt.sh unavailable after 3 attempts: " +
+        out["reason"] = ("crt.sh unavailable after %s attempt(s): " % max(1, attempts) +
                          (str(last_exc)[:150] if last_exc else "request failed"))
         return out
     out["status"] = "ok"
@@ -1076,27 +1157,38 @@ def _deeper_dns(domain):
     """Deeper DNS: MX/NS/TXT/CAA/SOA plus DMARC, SPF split, DKIM common selectors, DNSSEC.
     DKIM found sets are the UNION of all TXT records per selector, so long keys
     split across multiple strings are never truncated or lost."""
-    records = {kind: dns_records(domain, kind) for kind in ("MX", "NS", "TXT", "CAA", "SOA", "DNSKEY", "DS")}
+    lookups = {kind: dns_lookup(domain, kind) for kind in ("MX", "NS", "TXT", "CAA", "SOA", "DNSKEY", "DS")}
+    records = {kind: lookup["records"] for kind, lookup in lookups.items()}
     txt = records["TXT"]
     spf = [x for x in txt if "v=spf1" in x.lower()]
-    dmarc = dns_records("_dmarc." + domain, "TXT")
+    dmarc_lookup = dns_lookup("_dmarc." + domain, "TXT")
+    dmarc = dmarc_lookup["records"]
     dmarc_policy = None
     if dmarc:
         m = re.search(r"(?:^|;)\s*p\s*=\s*(none|quarantine|reject)", ";".join(dmarc), re.I)
         if m: dmarc_policy = m.group(1).lower()
     dkim_found = {}
+    dkim_status = {}
     for sel in ("default", "google", "selector1", "selector2", "s1", "s2", "k1", "dkim"):
-        vals = dns_records(sel + "._domainkey." + domain, "TXT")
+        lookup = dns_lookup(sel + "._domainkey." + domain, "TXT")
+        vals = lookup["records"]
+        dkim_status[sel] = lookup["status"]
         if vals:
             dkim_found[sel] = [" ".join(vals)]
     soa = records["SOA"]
     findings = []
-    if not records["CAA"]:
+    if not records["CAA"] and lookups["CAA"]["status"] == "not_found":
         findings.append({"severity": "low", "title": "No CAA record", "detail": "No Certificate Authority Authorization record was returned; any CA may issue certificates for this domain.", "fix": "Publish a CAA record listing authorised CAs."})
-    if not records["DNSKEY"] and not records["DS"]:
+    dnssec_statuses = (lookups["DNSKEY"]["status"], lookups["DS"]["status"])
+    if (not records["DNSKEY"] and not records["DS"]
+            and all(status == "not_found" for status in dnssec_statuses)):
         findings.append({"severity": "low", "title": "No DNSSEC records observed", "detail": "No DNSKEY or DS record was returned at the apex.", "fix": "If your registrar supports it, sign the zone with DNSSEC."})
-    return {"records": records, "spf": spf, "dmarc": dmarc, "dmarc_policy": dmarc_policy,
-            "dkim_selectors_found": dkim_found,
+    return {"records": records,
+            "record_status": {kind: {key: value for key, value in lookup.items() if key != "records"}
+                              for kind, lookup in lookups.items()},
+            "spf": spf, "dmarc": dmarc, "dmarc_policy": dmarc_policy,
+            "dmarc_status": dmarc_lookup["status"],
+            "dkim_selectors_found": dkim_found, "dkim_selector_status": dkim_status,
             "dkim_selectors_checked": ["default", "google", "selector1", "selector2", "s1", "s2", "k1", "dkim"],
             "dnssec_present": bool(records["DNSKEY"] or records["DS"]),
             "soa": soa, "findings": findings,
@@ -1132,7 +1224,7 @@ def _http_security_report(domain):
         if value: present += 1
     findings = []
     for key, (label, sev) in checks.items():
-        if not report[label]["present"] and sev in ("medium", "low"):
+        if not response.is_redirect and not report[label]["present"] and sev in ("medium", "low"):
             findings.append({"severity": sev, "title": "Missing header: " + label,
                              "detail": "The final HTTPS response did not include " + label + ".",
                              "fix": "Configure the header at the web server, reverse proxy or application layer."})
@@ -1146,7 +1238,9 @@ def _http_security_report(domain):
             "server": headers.get("server"), "x_powered_by": headers.get("x-powered-by"),
             "headers": report, "present_count": present, "total_checked": len(checks),
             "hsts_note": hsts_note, "findings": findings,
-            "note": "Based on one GET request to the site root (redirects followed to HTTPS only). Headers may vary by path."}
+            "redirect_location": response.headers.get("Location") if response.is_redirect else None,
+            "note": ("Redirects are followed only over HTTPS within the assessed domain; an out-of-scope redirect was not fetched."
+                     if response.is_redirect else "Based on one GET request to the site root. Headers may vary by path.")}
 
 DEEP_TECH_PATTERNS = [
     ("WordPress", r"wp-content|wp-includes|wp-json"), ("Drupal", r"/sites/(?:default|all)/files|drupal"),
@@ -1473,7 +1567,7 @@ def dashboard():
     # Per-user memory: one greeting flag the templates can use. Greeting copy
     # stays short; the AI itself gets the full memory context on each request.
     _returning = bool(session.get("cyber_welcome_back"))
-    return render_template("dashboard.html", plans=PLANS, tool_names=TOOL_NAMES, tool_visuals=TOOL_VISUALS, pro_tools=PRO_TOOLS, plus_tools=PLUS_TOOLS, history=history, paystack_live_ready=paystack_live_ready(), tutor_pro=tutor_pro_active(current_user), tutor_remaining=tutor_remaining(current_user), tutor_limit=TUTOR_FREE_DAILY_LIMIT, tutor_pro_expires_at=getattr(current_user, "tutor_pro_expires_at", None), tutor_pro_status=tutor_pro_active(current_user), cyber_returning=_returning)
+    return render_template("dashboard.html", plans=PLANS, tool_names=TOOL_NAMES, tool_photos=TOOL_PHOTOS, pro_tools=PRO_TOOLS, plus_tools=PLUS_TOOLS, history=history, paystack_live_ready=paystack_live_ready(), tutor_pro=tutor_pro_active(current_user), tutor_remaining=tutor_remaining(current_user), tutor_limit=TUTOR_FREE_DAILY_LIMIT, tutor_pro_expires_at=getattr(current_user, "tutor_pro_expires_at", None), tutor_pro_status=tutor_pro_active(current_user), cyber_returning=_returning)
 
 # Academy lessons and their exercise questions now live in academy_questions.py
 # (add practitioner-level questions there; see the how-to at the top of that file).

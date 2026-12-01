@@ -89,7 +89,7 @@
   margin: 0 0 10px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  object-fit: contain;
+  object-fit: cover;
   background: #0b1220;
 }
 

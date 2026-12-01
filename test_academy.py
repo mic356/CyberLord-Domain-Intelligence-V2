@@ -53,12 +53,17 @@ tool_cards = re.findall(r'<article class="tool-card[^"]*"[^>]*>', dashboard_body
 visible_tool_cards = [tag for tag in tool_cards if " hidden" not in tag]
 check("dashboard shows four tools before expansion", r.status_code == 200 and len(visible_tool_cards) == 4)
 tool_images = re.findall(r'<img class="tool-photo" src="([^"]+)" alt="([^"]+)"', dashboard_body)
-check("every security tool has a descriptive tool-specific diagram",
+check("every security tool has a descriptive human photo",
       len(tool_images) == len(appmod.TOOL_NAMES)
-      and set(appmod.TOOL_VISUALS) == set(appmod.TOOL_NAMES)
+      and set(appmod.TOOL_PHOTOS) == set(appmod.TOOL_NAMES)
       and all(description and os.path.isfile(
-          os.path.join(appmod.app.static_folder, "academy", os.path.basename(src))
+          os.path.join(appmod.app.static_folder, "security-tools", os.path.basename(src))
       ) for src, description in tool_images))
+photo_responses = [c.get(src.split("?", 1)[0]) for src, _description in tool_images]
+check("all dashboard photos are served as JPEG assets",
+      len(photo_responses) == len(appmod.TOOL_NAMES)
+      and all(response.status_code == 200 and response.mimetype == "image/jpeg"
+              for response in photo_responses))
 check("Gemini defaults to the configured documented model",
       appmod._gemini_model() == "gemini-3.8-flash")
 check("tool cards no longer repeat long usage guides", "How to use this tool" not in dashboard_body)
