@@ -54,8 +54,8 @@ check("academy shows all 6 course titles", all(t in body for t in [
     "Email", "Digital Forensics", "Career Path"]))
 check("free course shows Start/Review", "Start lesson" in body)
 check("locked course shows upgrade card + plan", "PRO PLUS" in body and "/dashboard#plans" in body)
-check("lesson images referenced", "academy/nmap-fundamentals.svg" in body)
-check("covers referenced", "course-foundations.svg" in body)
+check("lesson diagrams referenced", "academy/nmap-fundamentals.svg" in body)
+check("human course cover referenced", "academy/course-foundations.jpg" in body)
 check("course progress bar shown", "lessons complete" in body)
 # lesson gating
 r = c.get("/academy/nmap-fundamentals")

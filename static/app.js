@@ -31,15 +31,176 @@ async function cyberLordPrepareImage(file){
     return {mime_type:"image/jpeg",data};
   }finally{bitmap.close();}
 }
+window.cyberLordPrepareImage=cyberLordPrepareImage;
+
+function cyberLordHumanizeScanResult(result) {
+ const output=document.createElement("section");
+ output.className="scan-results-view";
+ const findings=[];
+ function collectFindings(value,path){
+  if(!value||typeof value!=="object")return;
+  if(Array.isArray(value)){
+   value.forEach(item=>collectFindings(item,path));
+   return;
+  }
+  if(Array.isArray(value.findings)){
+   value.findings.forEach(item=>findings.push({item:item,section:path}));
+  }
+  Object.keys(value).forEach(key=>{
+   if(key!=="findings"&&value[key]&&typeof value[key]==="object"){
+    collectFindings(value[key],path?path+" · "+key.replace(/_/g," "):key.replace(/_/g," "));
+   }
+  });
+ }
+ collectFindings(result,"");
+
+ let heading="Check completed";
+ if(result.status==="source_unavailable"||result.provider_status==="not_connected")heading="This information source is unavailable";
+ else if(result.found===true)heading="A possible exposure was reported";
+ else if(result.found===false&&result.status==="ok")heading="No exposure was reported by this source";
+ else if(findings.length)heading=findings.length+" item"+(findings.length===1?"":"s")+" to review";
+ else if(result.cve_matches&&result.cve_matches.length===0)heading="No verified product/version match";
+
+ const title=document.createElement("h4");
+ title.className="scan-result-title";
+ title.textContent=heading;
+ output.appendChild(title);
+
+ const facts=document.createElement("dl");
+ facts.className="scan-result-facts";
+ const fields=[
+  ["target","Target"],["count","Records found"],["subdomain_count","Hostnames found"],
+  ["http_status","Website response"],["dmarc_policy","DMARC policy"],["valid","Number format valid"],
+  ["region","Number region"],["carrier_hint","Carrier hint"],["reverse_dns","Reverse DNS"],
+  ["detected_hints","Technology hints"],["checked_at","Checked at"],["date_compromised","Exposure date"],
+  ["total_user_services","Personal accounts reported"],["total_corporate_services","Work accounts reported"]
+ ];
+ fields.forEach(([key,label])=>{
+  if(result[key]===undefined||result[key]===null||result[key]==="")return;
+  let value=result[key];
+  if(key==="checked_at"){
+   const date=new Date(value);
+   if(!Number.isNaN(date.getTime()))value=date.toLocaleString();
+  }else if(Array.isArray(value)){
+   value=value.length?value.join(", "):"None reported";
+  }else if(typeof value==="boolean"){
+   value=value?"Yes":"No";
+  }else if(typeof value==="object"){
+   value=JSON.stringify(value);
+  }
+  const term=document.createElement("dt");
+  term.textContent=label;
+  const description=document.createElement("dd");
+  description.textContent=String(value);
+  facts.append(term,description);
+ });
+ if(result.registration&&typeof result.registration==="object"){
+  const registryFacts=[
+   ["status","Registry lookup"],["network_name","Network name"],["country","Registry country"],
+   ["start_address","Address range starts"],["end_address","Address range ends"]
+  ];
+  registryFacts.forEach(([key,label])=>{
+   let value=result.registration[key];
+   if(value===undefined||value===null||value==="")return;
+   if(key==="status")value=value==="available"?"Available":"Unavailable";
+   const term=document.createElement("dt");
+   term.textContent=label;
+   const description=document.createElement("dd");
+   description.textContent=String(value);
+   facts.append(term,description);
+  });
+ }
+ if(facts.childElementCount)output.appendChild(facts);
+
+ if(result.message){
+  const message=document.createElement("p");
+  message.className="scan-result-message";
+  message.textContent=result.message;
+  output.appendChild(message);
+ }
+ const notes=[
+  ["Coverage",result.coverage_note||result.coverage],
+  ["Limitations",result.scope_note||result.privacy_limit||result.confidence_note||result.note]
+ ];
+ notes.forEach(([label,note])=>{
+  if(!note)return;
+  const scope=document.createElement("p");
+  scope.className="scan-result-note";
+  scope.textContent=label+": "+note;
+  output.appendChild(scope);
+ });
+
+ if(findings.length){
+  const heading=document.createElement("h5");
+  heading.className="scan-findings-heading";
+  heading.textContent="What to review";
+  output.appendChild(heading);
+  const list=document.createElement("ul");
+  list.className="scan-findings-list";
+  findings.forEach(({item,section})=>{
+   const row=document.createElement("li");
+   const rowHead=document.createElement("div");
+   rowHead.className="scan-finding-head";
+   const name=document.createElement("strong");
+   name.textContent=item.title||"Finding";
+   rowHead.appendChild(name);
+   if(item.severity){
+    const level=document.createElement("span");
+    level.className="scan-severity "+String(item.severity).toLowerCase();
+    level.textContent=String(item.severity).toUpperCase();
+    rowHead.appendChild(level);
+   }
+   row.appendChild(rowHead);
+   if(section){
+    const source=document.createElement("small");
+    source.className="scan-finding-source";
+    source.textContent=section;
+    row.appendChild(source);
+   }
+   if(item.detail){
+    const detail=document.createElement("p");
+    detail.textContent=item.detail;
+    row.appendChild(detail);
+   }
+   if(item.fix){
+    const action=document.createElement("p");
+    action.className="scan-finding-action";
+    action.textContent="Suggested next step: "+item.fix;
+    row.appendChild(action);
+   }
+   list.appendChild(row);
+  });
+  output.appendChild(list);
+ }
+
+ if(result.sections&&typeof result.sections==="object"){
+  const summary=document.createElement("p");
+  summary.className="scan-result-message";
+  const sectionEntries=Object.entries(result.sections);
+  const available=sectionEntries.filter(([,value])=>!value||!value.status||!["error","unavailable","not_available"].includes(value.status)).length;
+  summary.textContent="Data sources completed: "+available+" of "+sectionEntries.length+". Open technical evidence to review individual sections.";
+  output.appendChild(summary);
+ }
+
+ const details=document.createElement("details");
+ details.className="scan-technical-details";
+ const summary=document.createElement("summary");
+ summary.textContent="View technical evidence";
+ const pre=document.createElement("pre");
+ pre.textContent=JSON.stringify(result,null,2);
+ details.append(summary,pre);
+ output.appendChild(details);
+ return output;
+}
 
 document.querySelectorAll(".scan-form").forEach(form=>{
  form.addEventListener("submit",async e=>{
   e.preventDefault(); const button=form.querySelector("button"), card=form.closest(".tool-card"), out=card.querySelector(".result");
-  button.disabled=true; button.textContent="Scanning…"; card.classList.add("scanning"); out.textContent="⏳ CyberLord is checking the target. Please wait…";
+  button.disabled=true; button.textContent="Checking…"; card.classList.add("scanning"); out.textContent="⏳ Checking public information. Please wait…";
   try{
    const response=await fetch("/scan/"+form.dataset.tool,{method:"POST",body:new FormData(form),headers:{"X-Requested-With":"fetch"}});
    const data=await response.json(); if(!response.ok) throw new Error(data.error||"Check failed");
-   out.textContent=JSON.stringify(data.result,null,2);
+   out.replaceChildren(cyberLordHumanizeScanResult(data.result||{}));
   }catch(err){out.textContent="Error: "+err.message;}
   finally{button.disabled=false;button.textContent="Run check";card.classList.remove("scanning");}
  });
@@ -89,10 +250,34 @@ if(toolsToggle){
     document.querySelectorAll(".tool-extra").forEach(card=>card.hidden=expanded);
     toolsToggle.setAttribute("aria-expanded",String(!expanded));
     toolsToggle.textContent=expanded
-      ? `See all ${document.querySelectorAll(".tool-card").length} tools`
+      ? `Browse all ${document.querySelectorAll(".tool-card").length} tools`
       : "Show fewer tools";
   });
 }
+
+// Add relevant, locally stored people-at-work photography to each tool card.
+(function(){
+ const photoByTool={
+  domain:"course-webapp.jpg",technology:"course-webapp.jpg",attack_surface:"course-webapp.jpg",cve:"course-webapp.jpg",deep_scan:"course-webapp.jpg",
+  dns:"course-network.jpg",subdomains:"course-network.jpg",ip:"course-network.jpg",port:"course-network.jpg",compare:"course-foundations.jpg",
+  email:"course-email.jpg",email_review:"course-email.jpg",breach:"course-forensics.jpg",phone:"course-career.jpg"
+ };
+ document.querySelectorAll(".tool-card").forEach(card=>{
+  const form=card.querySelector(".scan-form");
+  const tool=form&&form.dataset.tool;
+  if(!tool||!photoByTool[tool])return;
+  const image=document.createElement("img");
+  image.className="tool-photo";
+  image.src="/static/academy/"+photoByTool[tool];
+  image.alt="";
+  image.loading="lazy";
+  image.decoding="async";
+  image.setAttribute("aria-hidden","true");
+  const top=card.querySelector(".tool-top");
+  if(top)top.before(image);
+  else card.prepend(image);
+ });
+})();
 
 // Copy public payment destinations and bank account numbers with a clear confirmation.
 document.querySelectorAll(".copy-value").forEach(button=>{
@@ -123,7 +308,8 @@ document.querySelectorAll(".tool-card").forEach(card=>{
 (function(){
   document.querySelectorAll("[data-quiz-form]").forEach(form=>{
     const questions=[...form.querySelectorAll("[data-quiz-question]")];
-    const dots=[...document.querySelectorAll("[data-quiz-dot]")];
+    const progressTrack=form.querySelector(".quiz-progress-track");
+    const progressFill=form.querySelector("[data-quiz-progress]");
     const prev=form.querySelector("[data-quiz-prev]");
     const next=form.querySelector("[data-quiz-next]");
     const submit=form.querySelector("[data-quiz-submit]");
@@ -135,20 +321,17 @@ document.querySelectorAll(".tool-card").forEach(card=>{
     }
     function render(){
       questions.forEach((question,i)=>{ question.hidden=i!==index; });
-      dots.forEach((dot,i)=>{
-        dot.classList.toggle("answered",isAnswered(i));
-        if(i===index) dot.setAttribute("aria-current","true");
-        else dot.removeAttribute("aria-current");
-      });
+      const answered=questions.reduce((count,question,i)=>count+Number(isAnswered(i)),0);
+      if(progressFill)progressFill.style.width=((index+1)/questions.length*100)+"%";
+      if(progressTrack)progressTrack.setAttribute("aria-valuenow",String(index+1));
       prev.disabled=index===0;
       next.hidden=index===questions.length-1;
       submit.hidden=index!==questions.length-1;
-      if(status) status.textContent="Question "+(index+1)+" of "+questions.length;
+      if(status) status.textContent="Question "+(index+1)+" of "+questions.length+" · "+answered+" answered";
     }
     function go(i){ index=Math.max(0,Math.min(questions.length-1,i)); render(); }
     prev.addEventListener("click",()=>go(index-1));
     next.addEventListener("click",()=>go(index+1));
-    dots.forEach(dot=>dot.addEventListener("click",()=>go(Number(dot.dataset.quizDot))));
     form.addEventListener("change",render);
     render();
   });
@@ -164,7 +347,38 @@ document.querySelectorAll(".tool-card").forEach(card=>{
   const messagesEl=document.getElementById("cl-ai-messages");
   if(!panel||!open||!form)return;
   const history=[];
+  const chatKey="cl-ai-main-chat";
+  const initialMessages=messagesEl.innerHTML;
+  const options=()=>messagesEl.querySelector(".cl-ai-options");
+  const composeStatus=document.getElementById("cl-ai-compose-status");
+  const attachBtn=document.getElementById("cl-ai-attach");
+  const imageInput=document.getElementById("cl-ai-image");
+  const clearButton=document.getElementById("cl-ai-clear");
+  let selectedFiles=[];
+  let sending=false;
   const scroll=()=>{messagesEl.scrollTop=messagesEl.scrollHeight};
+  const saveHistory=()=>{
+    try{
+      sessionStorage.setItem(chatKey,JSON.stringify(history.slice(-40).map(({role,content})=>({role,content}))));
+    }catch(error){
+      console.warn("CyberLord AI chat history could not be saved for this browser session.",error);
+    }
+  };
+  const restoreHistory=()=>{
+    try{
+      const saved=JSON.parse(sessionStorage.getItem(chatKey)||"[]");
+      if(!Array.isArray(saved))return;
+      saved.forEach(message=>{
+        if(!message||!["user","assistant"].includes(message.role)||typeof message.content!=="string")return;
+        history.push({role:message.role,content:message.content});
+        bubble(message.content,message.role==="user"?"user":"bot");
+      });
+      const optionList=options();
+      if(history.length&&optionList)optionList.hidden=true;
+    }catch(error){
+      console.warn("CyberLord AI chat history could not be restored.",error);
+    }
+  };
 
   const linkify=(el)=>{
     // Escape-first: bubble() uses textContent, so re-scan and wrap URLs as links safely.
@@ -237,10 +451,24 @@ document.querySelectorAll(".tool-card").forEach(card=>{
     panel.hidden=!show;open.setAttribute("aria-expanded",String(show));
     if(show)input.focus();
   };
+  restoreHistory();
   open.addEventListener("click",()=>toggle(panel.hidden));
   close.addEventListener("click",()=>toggle(false));
-  document.querySelectorAll(".cl-ai-options button").forEach(btn=>{
-    btn.addEventListener("click",()=>send(btn.dataset.question||btn.textContent));
+  if(clearButton)clearButton.addEventListener("click",()=>{
+    if(sending)return;
+    history.length=0;
+    try{sessionStorage.removeItem(chatKey);}catch(error){console.warn("CyberLord AI chat history could not be cleared.",error);}
+    selectedFiles=[];
+    if(imageInput)imageInput.value="";
+    if(attachBtn)attachBtn.textContent="＋";
+    if(composeStatus)composeStatus.textContent="";
+    messagesEl.innerHTML=initialMessages;
+    scroll();
+    input.focus();
+  });
+  messagesEl.addEventListener("click",event=>{
+    const btn=event.target.closest(".cl-ai-options button");
+    if(btn)send(btn.dataset.question||btn.textContent);
   });
   document.querySelectorAll("[data-ai-guide]").forEach(btn=>{
     btn.addEventListener("click",()=>{toggle(true);send(btn.dataset.aiGuide||btn.textContent);});
@@ -265,24 +493,36 @@ document.querySelectorAll(".tool-card").forEach(card=>{
   }
   async function send(text, images, files){
     text=(text||"").trim(); images=images||[]; files=files||[];
-    if(!text && !images.length && !files.length)return;
+    if(sending||(!text && !images.length && !files.length))return;
     if(!text)text=images.length?"Please analyse the attached picture and explain what you can see.":"Please analyse the attached file.";
-    bubble(text,"user");history.push({role:"user",content:text,images:images});
-    const pending=bubble("Searching CyberLord knowledge…","bot");
-    const startTyping=()=>{const typing=document.createElement("span");typing.className="cl-ai-typing";typing.innerHTML="<span></span><span></span><span></span>";pending.textContent="";pending.appendChild(typing);};startTyping();
-    await new Promise(resolve=>setTimeout(resolve,600));
-    const submit=form.querySelector("button");submit.disabled=true;
+    sending=true;
+    const submit=form.querySelector('button[type="submit"]');
+    if(submit)submit.disabled=true;
+    if(attachBtn)attachBtn.disabled=true;
+    form.querySelectorAll(".voice-toggle, [data-mic-btn]").forEach(button=>button.disabled=true);
+    input.disabled=true;
+    if(clearButton)clearButton.disabled=true;
+    const optionList=options();
+    if(optionList)optionList.hidden=true;
+    if(composeStatus)composeStatus.textContent=files.length?files.length+" attachment(s) selected.":"";
+    bubble(text,"user");history.push({role:"user",content:text,images:images});saveHistory();
+    const pending=bubble("Thinking…","bot");
+    const typing=document.createElement("span");typing.className="cl-ai-typing";
+    for(let i=0;i<3;i++){typing.appendChild(document.createElement("span"));}
+    pending.textContent="";pending.appendChild(typing);
     try{
       if(files.length){
         for(const file of files){pending.textContent="Reading "+file.name+"…";const result=await cyberLordAttachment(file,text);if(result.image){images.push(result.image);}else if(result.text){text+="\n\n"+result.text;history[history.length-1].content=text;}else if(result.analysis){text+="\n\nFile analysis ("+file.name+"):\n"+result.analysis;history[history.length-1].content=text;}}
       }
       const ytMatch=/\b(youtube|youtube video|video on youtube)\b/i.test(text);
-      if(ytMatch){try{pending.textContent="Researching YouTube…";const yt=await cyberLordJSON("/api/super-mode/youtube",{query:text});pending.remove();const answer=yt.summary||((yt.items||[]).map(v=>v.title+" — "+v.channel+"\n"+v.url).join("\n\n"))||yt.message||"No YouTube results were returned.";bubble(answer,"bot");history.push({role:"assistant",content:answer});return;}catch(ytErr){bubble("YouTube research: "+ytErr.message,"bot");return;}}
-      const res=await fetch("/api/ai-assistant",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({persona:"main",messages:history.slice(-12)})});
-      const data=await res.json();
-      pending.remove();
+      if(ytMatch){try{pending.textContent="Researching YouTube…";const yt=await cyberLordJSON("/api/super-mode/youtube",{query:text});pending.remove();const answer=yt.summary||((yt.items||[]).map(v=>v.title+" — "+v.channel+"\n"+v.url).join("\n\n"))||yt.message||"No YouTube results were returned.";bubble(answer,"bot");history.push({role:"assistant",content:answer});saveHistory();if(composeStatus)composeStatus.textContent="";return;}catch(ytErr){if(pending.isConnected)pending.remove();bubble("YouTube research: "+ytErr.message,"bot");history.push({role:"assistant",content:"YouTube research: "+ytErr.message});saveHistory();if(composeStatus)composeStatus.textContent="";return;}}
+      const res=await fetch("/api/ai-assistant",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({persona:"main",messages:history.slice(-12)})});
+      const data=await res.json().catch(()=>({}));
       if(!res.ok)throw new Error(data.error||"The assistant is temporarily unavailable.");
-      bubble(data.reply,"bot");history.push({role:"assistant",content:data.reply});
+      pending.remove();
+      const reply=typeof data.reply==="string"&&data.reply.trim()?data.reply:"The assistant returned an empty reply. Please try asking again.";
+      bubble(reply,"bot");history.push({role:"assistant",content:reply});
+      saveHistory();
       if(data.image_generation_note) bubble(data.image_generation_note,"bot");
       if(Array.isArray(data.generated_images)&&data.generated_images.length){
         data.generated_images.forEach(im=>{const wrap=document.createElement("div");const src="data:"+(im.mime_type||"image/png")+";base64,"+im.data;const el=document.createElement("img");el.alt="Generated by CyberLord";el.src=src;el.style.maxWidth="100%";el.style.borderRadius="12px";const dl=document.createElement("a");dl.href=src;dl.download="cyberlord-generated-image.png";dl.textContent="Download image";dl.className="cl-ai-image-download";wrap.appendChild(el);wrap.appendChild(dl);messagesEl.appendChild(wrap);});
@@ -297,15 +537,54 @@ document.querySelectorAll(".tool-card").forEach(card=>{
         });
         messagesEl.appendChild(grid);scroll();
       }
-    }catch(err){pending.textContent=err.message||"Something went wrong. Please try again.";}
-    finally{submit.disabled=false;scroll();}
+      if(composeStatus)composeStatus.textContent="";
+    }catch(err){
+        const lastMessage=history[history.length-1];
+        if(lastMessage&&lastMessage.role==="user")history.pop();
+      saveHistory();
+      if(files.length){
+        selectedFiles=files;
+        if(attachBtn)attachBtn.textContent="＋ "+files.length;
+      }
+      if(!input.value)input.value=text;
+      pending.textContent=err.message||"Something went wrong. Please try again.";
+      if(composeStatus)composeStatus.textContent="Your message is ready to retry.";
+    }finally{
+      sending=false;
+      if(submit)submit.disabled=false;
+      if(attachBtn)attachBtn.disabled=false;
+      form.querySelectorAll(".voice-toggle, [data-mic-btn]").forEach(button=>button.disabled=false);
+      input.disabled=false;
+      if(clearButton)clearButton.disabled=false;
+      input.focus();
+      scroll();
+    }
   }
-  const imageInput=document.getElementById("cl-ai-image");
-  const attachBtn=document.getElementById("cl-ai-attach");
-  let selectedFiles=[];
   if(attachBtn&&imageInput)attachBtn.addEventListener("click",()=>imageInput.click());
-  if(imageInput)imageInput.addEventListener("change",()=>{selectedFiles=Array.from(imageInput.files||[]).slice(0,4);attachBtn.textContent=selectedFiles.length?"📎 "+selectedFiles.length:"📎";imageInput.value="";});
-  form.addEventListener("submit",e=>{e.preventDefault();const value=input.value;input.value="";const files=selectedFiles;selectedFiles=[];if(attachBtn)attachBtn.textContent="📎";send(value,[],files);});
+  if(imageInput)imageInput.addEventListener("change",()=>{
+    const files=Array.from(imageInput.files||[]);
+    selectedFiles=files.slice(0,4);
+    if(attachBtn)attachBtn.textContent=selectedFiles.length?"＋ "+selectedFiles.length:"＋";
+    if(composeStatus)composeStatus.textContent=(files.length>4?"Only the first 4 files are attached. ":"")+selectedFiles.map(file=>file.name).join(", ");
+    imageInput.value="";
+  });
+  if(input)input.addEventListener("input",()=>{
+    input.style.height="auto";
+    input.style.height=Math.min(input.scrollHeight,140)+"px";
+  });
+  form.addEventListener("submit",e=>{
+    e.preventDefault();
+    const value=input.value;
+    input.value="";
+    input.style.height="auto";
+    const files=selectedFiles;
+    selectedFiles=[];
+    if(attachBtn)attachBtn.textContent="＋";
+    send(value,[],files);
+  });
+  input.addEventListener("keydown",event=>{
+    if(event.key==="Enter"&&!event.shiftKey){event.preventDefault();form.requestSubmit();}
+  });
   const launchQuestion=new URLSearchParams(window.location.search).get("ask");
   if(launchQuestion){toggle(true);send(launchQuestion);window.history.replaceState({},document.title,window.location.pathname+window.location.hash);}
 })();
@@ -319,6 +598,17 @@ document.querySelectorAll(".tool-card").forEach(card=>{
     const input=form.querySelector('input[type="text"]');
     const imageInput=form.querySelector(".tutor-image-input");
     const attachBtn=form.querySelector(".tutor-image-attach");
+    const submit=form.querySelector('button[type="submit"]');
+    let busy=false;
+    let limitReached=false;
+    let attachmentStatus=card.querySelector(".tutor-attachment-status");
+    if(!attachmentStatus){
+      attachmentStatus=document.createElement("small");
+      attachmentStatus.className="tutor-attachment-status";
+      attachmentStatus.setAttribute("role","status");
+      attachmentStatus.setAttribute("aria-live","polite");
+      form.after(attachmentStatus);
+    }
     let selectedImages=[];
     function add(text,role){
       // Reuse the live voice bubble so a spoken question already shown
@@ -365,32 +655,63 @@ document.querySelectorAll(".tool-card").forEach(card=>{
     }
     if(attachBtn&&imageInput){
       attachBtn.addEventListener("click",()=>imageInput.click());
-      imageInput.addEventListener("change",async()=>{try{selectedImages=await readSelected(imageInput.files);attachBtn.textContent="📎 "+selectedImages.length;}catch(err){alert(err.message);selectedImages=[];}imageInput.value="";});
+      imageInput.addEventListener("change",async()=>{
+        try{
+          const files=Array.from(imageInput.files||[]).slice(0,4);
+          selectedImages=await readSelected(files);
+          attachBtn.textContent=selectedImages.length?"📎 "+selectedImages.length:"📎 Image";
+          attachmentStatus.textContent=selectedImages.length?selectedImages.length+" image(s) ready: "+files.map(file=>file.name).join(", "):"";
+        }catch(err){
+          selectedImages=[];
+          attachmentStatus.textContent=err.message||"This image could not be prepared. Please try another file.";
+        }
+        imageInput.value="";
+      });
     }
     form.addEventListener("submit",async e=>{
       e.preventDefault();
+      if(busy||limitReached)return;
       let text=(input.value||"").trim();const images=selectedImages;selectedImages=[];if(attachBtn)attachBtn.textContent="📎 Image";
       if(!text&&!images.length) return;
       if(!text)text="Please analyse the attached picture and explain what you can see.";
+      busy=true;
+      if(submit)submit.disabled=true;
+      if(attachBtn)attachBtn.disabled=true;
+      form.querySelectorAll(".voice-toggle, [data-mic-btn]").forEach(button=>button.disabled=true);
+      input.disabled=true;
+      attachmentStatus.textContent="";
       add(text,"user"); input.value="";
       const pending=add("Thinking…","bot");
       try{
-        const res=await fetch("/api/ai-assistant",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({persona:"tutor",lesson_slug:slug,messages:[{role:"user",content:text,images:images}]})});
-        const data=await res.json();
-        pending.remove();
+        const res=await fetch("/api/ai-assistant",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({persona:"tutor",lesson_slug:slug,messages:[{role:"user",content:text,images:images}]})});
+        const data=await res.json().catch(()=>({}));
         if(!res.ok){
-          if(res.status===429){
+          if(res.status===429&&data.tutor_remaining===0){
+            limitReached=true;
             var lock=card.querySelector(".tutor-lock")||document.getElementById("tutor-lock");
             if(lock) lock.hidden=false;
-            input.disabled=true; form.querySelector("button[type=submit]").disabled=true;
           }
           throw new Error(data.error||"The tutor is temporarily unavailable.");
         }
+        pending.remove();
         add(data.reply,"bot");
         if(data.image_generation_note) add(data.image_generation_note,"bot");
         if(Array.isArray(data.generated_images)) data.generated_images.forEach(im=>{const wrap=document.createElement("div"),src="data:"+(im.mime_type||"image/png")+";base64,"+im.data,pic=document.createElement("img");pic.src=src;pic.alt="Generated by CyberLord Tutor";pic.style.maxWidth="100%";pic.style.borderRadius="12px";const dl=document.createElement("a");dl.href=src;dl.download="cyberlord-tutor-image.png";dl.textContent="Download image";dl.className="cl-ai-image-download";wrap.appendChild(pic);wrap.appendChild(dl);box.appendChild(wrap);});
         renderGeneratedMedia(data,box);
-      }catch(err){ pending.textContent=err.message||"Something went wrong. Please try again."; }
+      }catch(err){
+        if(!limitReached){
+          selectedImages=images;
+          input.value=text;
+          attachmentStatus.textContent=images.length?images.length+" image(s) ready to retry.":"";
+        }
+        pending.textContent=err.message||"Something went wrong. Please try again.";
+      }finally{
+        busy=false;
+        input.disabled=limitReached;
+        if(submit)submit.disabled=limitReached;
+        if(attachBtn)attachBtn.disabled=limitReached;
+        form.querySelectorAll(".voice-toggle, [data-mic-btn]").forEach(button=>button.disabled=limitReached);
+      }
     });
   });
 })();

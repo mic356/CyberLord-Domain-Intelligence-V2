@@ -1,99 +1,108 @@
-{% extends "base.html" %}{% block title %}CyberLord Academy | Learn Cybersecurity{% endblock %}{% block description %}Structured cybersecurity courses with lessons, diagrams, graded checks and saved progress. Beginner path free; advanced courses unlock with a plan.{% endblock %}{% block content %}
-<section class="academy-hero-v3">
-  <div class="academy-hero-copy">
-    <div class="academy-eyebrow"><span class="pulse-dot"></span> CyberLord ACADEMY</div>
-    <h1>Learn cybersecurity.<br><span>Master it step by step.</span></h1>
-    <p>Zero-to-hero learning paths with short lessons, real cover art, hands-on exercises and progress you can see at a glance. Start free. Unlock advanced tracks when you're ready.</p>
-    <div class="academy-hero-actions">
-      <a class="btn primary hero-cta" href="#paths">Start learning <span>→</span></a>
-      <a class="btn ghost hero-secondary" href="{{ url_for('tutor') }}">Ask the tutor</a>
-    </div>
-    <div class="academy-stats-grid">
-      <div><strong>6</strong><span>Learning paths</span></div>
-      <div><strong>{{ total }}</strong><span>Lessons</span></div>
-      <div><strong>{{ completed }}</strong><span>Completed</span></div>
-      <div><strong>{{ (completed / total * 100) | round | int if total else 0 }}%</strong><span>Overall progress</span></div>
-    </div>
-  </div>
-  <div class="academy-dashboard-card">
-    <div class="dash-card-head"><span>Your progress</span><span class="dash-badge">LIVE</span></div>
-    <div class="dash-ring-wrap">
-      <div class="progress-ring" style="--pct:{{ (completed / total * 100) if total else 0 }}"><span>{{ (completed / total * 100) | round | int if total else 0 }}%</span></div>
-      <div><strong>{{ completed }} of {{ total }} lessons</strong><p class="muted">Keep the streak going. Your next lesson is waiting below.</p></div>
-    </div>
-    <div class="dash-mini-list">
-      {% for block in courses[:3] %}<div class="dash-mini-row"><span>{{ block.course.title }}</span><span class="progress-track small"><i style="width:{{ block.pct }}%"></i></span><b>{{ block.pct }}%</b></div>{% endfor %}
-    </div>
-  </div>
-</section>
-<section class="lab-home">
-<div class="lab-home-grid">
-<div class="lab-home-card"><div class="eyebrow">PRACTICE LAB · SAFE COMMANDS ONLY</div><h2>Training Terminal</h2><p class="muted">A Kali-dark practice terminal, separate from lessons. Type help, then nmap lab.local, dig, whois, ping, ls, cd, cat, pwd, and theharvester-style simulated outputs. Nothing here touches the real internet.</p><a class="btn primary" href="{{ url_for('academy_terminal') }}">Open Training Terminal</a></div>
-<div class="lab-home-card"><div class="eyebrow">TUTOR PRO · SANDBOXED</div><h2>Code Lab - Python practice, sandboxed</h2><p class="muted">Run small Python snippets in a restricted sandbox. No network, no file writes, no shell. Included with Tutor Pro.</p><a class="btn ghost" href="{{ url_for('code_lab') }}">Open Code Lab</a></div>
-</div>
-</section>
-<section id="paths" class="paths-section">
-<div class="paths-head"><h2>Learning paths</h2><p class="muted">Pick a path and work through it in order. Each card shows your progress, lesson count and plan.</p></div>
-<div class="paths-grid">
-{% for block in courses %}
-  <article class="path-card {{ 'locked' if block.locked else '' }}">
-    <div class="path-card-cover"><img src="{{ url_for('static', filename='academy/' + block.course.cover) }}" alt="{{ block.course.title }} cover" loading="lazy"><span class="path-plan-badge">{{ block.plan.name }}</span></div>
-    <div class="path-card-body">
-      <div class="path-card-meta"><span>{{ block.course.level }}</span><span>{{ block.total }} lessons</span></div>
-      <h3>{{ block.course.title }}</h3>
-      <p>{{ block.course.tagline }}</p>
-      <div class="path-progress"><div class="progress-track"><i style="width:{{ block.pct }}%"></i></div><span>{{ block.done }}/{{ block.total }} · {{ block.pct }}%</span></div>
-      {% if block.locked %}<a class="btn primary full" href="{{ url_for('dashboard') }}#plans">Unlock with {{ block.plan.name }}</a>{% else %}<a class="btn primary full" href="#course-{{ loop.index }}">View lessons</a>{% endif %}
-    </div>
-  </article>
-{% endfor %}
-</div>
-</section>
-{% for block in courses %}
-<section class="course-block" id="course-{{ loop.index }}">
-  <header class="course-head">
-    <div class="course-head-copy">
-      <div class="eyebrow">{{ block.course.level }}{% if block.locked %} · <span class="plan-lock">Unlocks with {{ block.plan.name }}</span>{% endif %}</div>
-      <h2>{{ block.course.title }}</h2>
-      <p>{{ block.course.tagline }}</p>
-      <div class="course-progress">
-        <span class="muted">{{ block.done }} / {{ block.total }} lessons complete</span>
-        <span class="progress-track small"><i style="width:{{ block.pct }}%;"></i></span>
-        <span class="muted">{{ block.pct }}%</span>
+{% extends "base.html" %}
+{% block title %}CyberLord Academy | Practical cybersecurity courses{% endblock %}
+{% block description %}Follow structured cybersecurity learning paths with clear lessons, practice checks and saved progress.{% endblock %}
+{% block page_styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/academy-workspace.css') }}?v=20261201-academy">
+{% endblock %}
+{% block content %}
+<div class="academy-page">
+  <section class="academy-hero-v3">
+    <div class="academy-hero-copy">
+      <div class="academy-eyebrow"><span class="pulse-dot"></span> CYBERLORD ACADEMY</div>
+      <h1>Build practical skills.<br><span>One lesson at a time.</span></h1>
+      <p>Structured learning paths, focused lessons and short knowledge checks help you build confidence at your own pace.</p>
+      <div class="academy-hero-actions">
+        {% if continue_lesson %}
+        <a class="btn primary hero-cta" href="{{ url_for('academy_lesson', slug=continue_lesson.slug) }}">{{ 'Continue learning' if completed else 'Start your first lesson' }} <span aria-hidden="true">→</span></a>
+        {% else %}
+        <a class="btn primary hero-cta" href="#paths">Explore learning paths <span aria-hidden="true">→</span></a>
+        {% endif %}
+        <a class="btn ghost hero-secondary" href="{{ url_for('tutor') }}">Ask the tutor</a>
+      </div>
+      <div class="academy-stats-grid" aria-label="Your Academy progress">
+        <div><strong>{{ courses|length }}</strong><span>Learning paths</span></div>
+        <div><strong>{{ total }}</strong><span>Lessons</span></div>
+        <div><strong>{{ completed }}</strong><span>Completed</span></div>
+        <div><strong>{{ (completed / total * 100) | round | int if total else 0 }}%</strong><span>Overall progress</span></div>
       </div>
     </div>
-    <img class="course-cover-img" src="{{ url_for('static', filename='academy/' + block.course.cover) }}" alt="{{ block.course.title }} cover artwork" loading="lazy">
-  </header>
-  {% if block.locked %}
-  <div class="upgrade-card">
-    <div>
-      <strong>This course is part of {{ block.plan.name }}.</strong>
-      <p class="muted">Unlock all {{ block.course.title }} lessons, keep your progress synced, and add the rest of the {{ block.plan.name }} library. From <strong>₦{{ block.plan.ngn }}</strong> for 30 days, paid through Paystack.</p>
-    </div>
-    <div class="upgrade-actions">
-      <a class="btn primary" href="{{ url_for('dashboard') }}#plans">View {{ block.plan.name }} plans →</a>
-    </div>
-    <p class="muted small">Your free course and finished lessons stay exactly as they are.</p>
-  </div>
-  {% endif %}
-  <div class="academy-grid">
-    {% for lesson in block.lessons %}
-    <article class="academy-card {{ 'is-locked' if block.locked else '' }}">
-      <div class="lesson-card-cover"><img class="lesson-img" src="{{ url_for('static', filename='academy/' + lesson.image) }}" alt="{{ lesson.title }} illustration" loading="lazy">{% if lesson.done %}<span class="done-badge">✓ Done</span>{% endif %}</div>
-      <div class="academy-card-top"><span>{{ lesson.level }}</span><small>{{ lesson.time }}</small></div>
-      <h2>{{ lesson.title }}</h2>
-      <p>{{ lesson.desc }}</p>
-      <div class="academy-card-foot">
-        <span class="status-pill">{{ lesson.questions|length }} questions</span>
-        {% if block.locked %}<span class="status-pill">🔒 {{ block.plan.name }}</span>
-        {% elif lesson.done %}<span class="status-pill done">Completed · {{ lesson.progress.best_score }}%</span>
-        {% else %}<span class="status-pill">Not started</span>{% endif %}
-        <a class="btn primary" href="{{ url_for('academy_lesson', slug=lesson.slug) }}">{{ '🔒 Locked' if block.locked else ('Review lesson' if lesson.done else 'Start lesson') }} →</a>
+    <div class="academy-dashboard-card">
+      <div class="dash-card-head"><span>Your learning progress</span><span class="dash-badge">SAVED</span></div>
+      <div class="dash-ring-wrap">
+        <div class="progress-ring" style="--pct:{{ (completed / total * 100) if total else 0 }}" role="img" aria-label="{{ (completed / total * 100) | round | int if total else 0 }} percent complete"><span>{{ (completed / total * 100) | round | int if total else 0 }}%</span></div>
+        <div><strong>{{ completed }} of {{ total }} lessons</strong><p class="muted">Your completed lessons and best scores stay in your account.</p></div>
       </div>
-    </article>
-    {% endfor %}
-  </div>
-</section>
-{% endfor %}
-<section class="academy-note"><b>Learning responsibly</b><p>Use your own lab or systems where you have explicit permission. Lessons focus on understanding, evidence and responsible security practice.</p></section>
+      <div class="dash-mini-list">
+        {% for block in courses[:3] %}
+        <div class="dash-mini-row"><span>{{ block.course.title }}</span><span class="progress-track small"><i style="width:{{ block.pct }}%"></i></span><b>{{ block.pct }}%</b></div>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <section class="lab-home" aria-label="Practice tools">
+    <div class="lab-home-grid">
+      <div class="lab-home-card"><div class="eyebrow">SAFE PRACTICE</div><h2>Training Terminal</h2><p class="muted">Practise common command-line concepts in a simulated environment. Nothing here scans the public internet.</p><a class="btn primary" href="{{ url_for('academy_terminal') }}">Open Training Terminal</a></div>
+      <div class="lab-home-card"><div class="eyebrow">TUTOR PRO · SANDBOXED</div><h2>Code Lab</h2><p class="muted">Practise Python in a restricted sandbox with no network, file writes or shell access.</p><a class="btn ghost" href="{{ url_for('code_lab') }}">Open Code Lab</a></div>
+    </div>
+  </section>
+
+  <section class="academy-catalog" id="paths">
+    <header class="academy-catalog-head">
+      <div><div class="eyebrow">COURSE CATALOG</div><h2>Choose a learning path</h2><p class="muted">Open a path to see its lessons, outcomes and progress. Your completed work is saved automatically.</p></div>
+      <label class="academy-search"><span>Search courses and lessons</span><input id="academy-search" type="search" placeholder="Try “network” or “phishing”" aria-controls="academy-path-grid"></label>
+    </header>
+    <p class="academy-search-status muted" id="academy-search-status" role="status" aria-live="polite">{{ courses|length }} learning paths</p>
+    <div class="paths-grid" id="academy-path-grid">
+      {% for block in courses %}
+      <details class="path-card course-disclosure {{ 'locked' if block.locked else '' }}" data-course-card data-search="{{ block.course.title }} {{ block.course.tagline }} {{ block.course.level }} {% for lesson in block.lessons %}{{ lesson.title }} {{ lesson.desc }} {% endfor %}">
+        <summary class="path-card-summary">
+          <div class="path-card-cover"><img src="{{ url_for('static', filename='academy/' + block.course.cover) }}" alt="Learners collaborating during {{ block.course.title }}" loading="lazy" decoding="async"><span class="path-plan-badge">{{ block.plan.name }}</span></div>
+          <div class="path-card-body">
+            <div class="path-card-meta"><span>{{ block.course.level }}</span><span>{{ block.total }} lessons</span></div>
+            <h3>{{ block.course.title }}</h3>
+            <p>{{ block.course.tagline }}</p>
+            <div class="path-progress"><span class="progress-track"><i style="width:{{ block.pct }}%"></i></span><span>{{ block.done }}/{{ block.total }} · {{ block.pct }}%</span></div>
+            <span class="path-open-label">View lessons <span aria-hidden="true">↓</span></span>
+          </div>
+        </summary>
+        <div class="course-detail">
+          <p class="course-overview">{{ block.course.overview }}</p>
+          {% if block.course.outcomes %}
+          <div class="course-outcomes"><strong>By the end of this path, you can:</strong><ul>{% for outcome in block.course.outcomes %}<li>{{ outcome }}</li>{% endfor %}</ul></div>
+          {% endif %}
+          {% if block.locked %}
+          <div class="upgrade-card">
+            <div><strong>This course is included with {{ block.plan.name }}.</strong><p class="muted">Unlock all {{ block.course.title }} lessons for 30 days. Your free course and completed lessons remain available.</p></div>
+            <div class="upgrade-actions"><a class="btn primary" href="{{ url_for('dashboard') }}#plans">View {{ block.plan.name }} plans</a></div>
+          </div>
+          {% endif %}
+          <div class="academy-grid">
+            {% for lesson in block.lessons %}
+            <article class="academy-card {{ 'is-locked' if block.locked else '' }}">
+              <div class="lesson-card-cover"><img class="lesson-img" src="{{ url_for('static', filename='academy/' + lesson.image) }}" alt="{{ lesson.title }} lesson diagram" loading="lazy" decoding="async">{% if lesson.done %}<span class="done-badge">Completed</span>{% endif %}</div>
+              <div class="academy-card-top"><span>{{ lesson.level }}</span><small>{{ lesson.time }}</small></div>
+              <h3>{{ lesson.title }}</h3>
+              <p>{{ lesson.desc }}</p>
+              <div class="academy-card-foot">
+                <span class="status-pill">{{ lesson.questions|length }} questions</span>
+                {% if block.locked %}<span class="status-pill">{{ block.plan.name }}</span>
+                {% elif lesson.done %}<span class="status-pill done">Best score · {{ lesson.progress.best_score }}%</span>
+                {% else %}<span class="status-pill">Not started</span>{% endif %}
+                {% if block.locked %}<a class="btn ghost" href="{{ url_for('dashboard') }}#plans">Unlock course</a>{% else %}<a class="btn primary" href="{{ url_for('academy_lesson', slug=lesson.slug) }}">{{ 'Review lesson' if lesson.done else 'Start lesson' }} <span aria-hidden="true">→</span></a>{% endif %}
+              </div>
+            </article>
+            {% endfor %}
+          </div>
+        </div>
+      </details>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="academy-note"><b>Learn and practise responsibly</b><p>Use your own lab or systems where you have explicit permission. Lesson diagrams are original; course photography is sourced from Unsplash.</p></section>
+</div>
+{% endblock %}
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='academy.js') }}?v=20261201-catalog"></script>
 {% endblock %}

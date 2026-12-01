@@ -22,7 +22,8 @@
   }
   function getInput(button) {
     var form = button && button.closest("form");
-    return form ? form.querySelector("input:not([type='submit']):not([type='button']), textarea") : null;
+    if (!form) return null;
+    return form.querySelector("textarea:not([disabled]), input[type='text']:not([disabled])");
   }
   function statusNode(form) {
     if (!form) return null;

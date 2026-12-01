@@ -1,206 +1,94 @@
-{% extends "base.html" %}{% block title %}CyberLord Tutor | Ask any cybersecurity question{% endblock %}{% block description %}CyberLord Tutor: ask any cybersecurity question and talk with it by voice.{% endblock %}{% block content %}
-<div class="page-heading">
-  <div class="eyebrow">CyberLord TUTOR / ANSWER DASHBOARD</div>
-  <h1>CyberLord Tutor</h1>
-  <p class="muted">Ask any cybersecurity question below. Tap the speaker at the bottom to hear answers read aloud, or tap the mic and just talk to it.</p>
-</div>
-{% if tutor_pro %}
-<p class="tutor-pill">Tutor Pro: unlimited questions</p>
-{% elif tutor_remaining is not none %}
-<p class="tutor-pill">{{ tutor_remaining }} free questions left today. <a href="{{ url_for('dashboard') }}#plans">Unlock Tutor Pro</a></p>
-{% endif %}
+{% extends "base.html" %}
+{% block title %}CyberLord Academy Tutor{% endblock %}
+{% block description %}A focused, lesson-aware cybersecurity tutor with clear chat, voice input and saved browser-session history.{% endblock %}
+{% block body_class %}tutor-page{% endblock %}
+{% block content %}
+<section class="tutor-workspace" id="tutor-dashboard" data-lesson="{{ lesson_slug or '' }}" data-limit-reached="{{ 'true' if tutor_remaining == 0 else 'false' }}">
+  <aside class="tutor-sidebar" aria-label="Tutor navigation">
+    <a class="tutor-brand" href="{{ url_for('academy') }}">
+      <img src="{{ url_for('static', filename='favicon.svg') }}?v=20261201-brand" alt="">
+      <span><strong>CyberLord</strong><small>ACADEMY</small></span>
+    </a>
+    <button class="tutor-new-chat" type="button" id="chat-clear"><span aria-hidden="true">＋</span> New chat</button>
+    <div class="tutor-sidebar-group">
+      <span class="tutor-sidebar-label">LEARNING</span>
+      <a href="{{ url_for('academy') }}">Explore learning paths <span aria-hidden="true">→</span></a>
+      <a href="{{ url_for('academy_terminal') }}">Training terminal <span aria-hidden="true">→</span></a>
+    </div>
+    {% if lesson_title %}
+    <div class="tutor-sidebar-group tutor-current-lesson">
+      <span class="tutor-sidebar-label">CURRENT LESSON</span>
+      <strong>{{ lesson_title }}</strong>
+      <span>Your questions include this lesson's context.</span>
+    </div>
+    {% endif %}
+    <div class="tutor-sidebar-bottom">
+      <div class="tutor-plan-card">
+        <span class="tutor-sidebar-label">YOUR TUTOR ACCESS</span>
+        {% if tutor_pro %}
+        <strong>Tutor Pro</strong><small>Unlimited questions</small>
+        {% else %}
+        <strong>{{ tutor_remaining }} free questions</strong><small>Resets daily · <a href="{{ url_for('dashboard') }}#plans">Explore Tutor Pro</a></small>
+        {% endif %}
+      </div>
+      <p>Chat history is saved only for this browser session.</p>
+    </div>
+  </aside>
 
-<section class="tutor-dashboard" id="tutor-dashboard" data-lesson="{{ lesson_slug or '' }}">
-  <div class="chat-thread" id="chat-thread" aria-live="polite">
-    <div class="chat-msg bot tutor-intro">I am CyberLord Tutor. Ask me anything about cybersecurity.</div>
+  <div class="tutor-main">
+    <header class="tutor-topbar">
+      <div>
+        <span class="eyebrow">CYBERLORD ACADEMY</span>
+        <h1>Cybersecurity Tutor</h1>
+        <p>{{ lesson_title if lesson_title else 'Ask questions about cybersecurity and responsible practice.' }}</p>
+      </div>
+      <span class="tutor-ready"><i aria-hidden="true"></i> Ready to help</span>
+    </header>
+
+    <div class="tutor-conversation">
+      <div class="chat-thread" id="chat-thread" role="log" aria-live="polite" aria-relevant="additions text">
+        <section class="tutor-welcome" id="tutor-welcome">
+          <div class="tutor-mark" aria-hidden="true">CL</div>
+          <p class="eyebrow">YOUR LEARNING PARTNER</p>
+          <h2>What would you like to understand?</h2>
+          <p>Ask a question, share a screenshot or continue with a lesson. I’ll explain concepts clearly and keep guidance focused on safe, authorised learning.</p>
+          <div class="tutor-suggestions" aria-label="Suggested questions">
+            <button type="button" data-tutor-suggestion="Explain this topic in simple steps.">Explain a concept</button>
+            <button type="button" data-tutor-suggestion="Give me a beginner-friendly example from a safe practice lab.">Show a safe example</button>
+            <button type="button" data-tutor-suggestion="Quiz me on the current lesson and explain my answers.">Quiz me</button>
+            <button type="button" data-tutor-suggestion="Help me understand the key idea in this lesson.">Review this lesson</button>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <div class="tutor-compose-area">
+      <div class="tutor-lock" id="tutor-lock" {% if tutor_remaining != 0 or tutor_pro %}hidden{% endif %}>
+        <strong>Your free questions are used for today.</strong>
+        <p>Upgrade to Tutor Pro for unlimited tutor questions, voice tutor and Code Lab access.</p>
+        <a class="btn primary" href="{{ url_for('dashboard') }}#plans">View Tutor Pro</a>
+      </div>
+      <form class="tutor-form" id="chat-form">
+        <div class="tutor-attachment-status" id="tutor-attachments" role="status" aria-live="polite" hidden></div>
+        <input type="file" id="tutor-image" accept="image/png,image/jpeg,image/webp" multiple hidden>
+        <div class="tutor-composer">
+          <textarea id="chat-input" maxlength="1800" rows="1" placeholder="Message the Academy tutor…" aria-label="Message the Academy tutor" {% if tutor_remaining == 0 and not tutor_pro %}disabled{% endif %}></textarea>
+          <div class="tutor-composer-actions">
+            <button type="button" class="tutor-icon-button" id="tutor-attach" aria-label="Attach an image" title="Attach up to four images">＋</button>
+            <span class="tutor-composer-spacer"></span>
+            <button type="button" class="btn voice-toggle" data-voice-toggle aria-pressed="false" aria-label="Listen to the tutor reply" title="Listen to the reply">🔈</button>
+            <button type="button" class="btn mic-btn" data-mic-btn aria-label="Start voice input" title="Tap to speak; tap again to stop">🎙</button>
+            <button class="tutor-send" type="submit" aria-label="Send message" title="Send message" {% if tutor_remaining == 0 and not tutor_pro %}disabled{% endif %}>↑</button>
+          </div>
+        </div>
+        <p class="tutor-compose-hint">Enter to send · Shift + Enter for a new line</p>
+      </form>
+      <small class="voice-status" id="tutor-status" role="status" aria-live="polite"></small>
+      <p class="tutor-disclaimer">Educational guidance only. Verify important findings and practise only on systems you own or are authorised to assess.</p>
+    </div>
   </div>
-  <form class="tutor-form chat-form" id="chat-form">
-    <input type="text" id="chat-input" placeholder="Ask any cybersecurity question…" aria-label="Type your question" autocomplete="off">
-    <input type="file" id="tutor-image" accept="image/png,image/jpeg,image/webp" multiple hidden>
-    <button type="button" class="btn" id="tutor-attach" title="Attach an image">📎 Image</button>
-    <button class="btn primary" type="submit">Ask</button>
-    <button type="button" class="btn voice-toggle" data-voice-toggle aria-pressed="false" aria-label="Listen to the tutor reply" title="Listen to the reply">🔈</button>
-    <button type="button" class="btn mic-btn" data-mic-btn aria-label="Press and hold to talk" title="Press and hold to talk — release to send">🎙</button>
-    <button type="button" class="btn" id="chat-clear">Clear chat</button>
-  </form>
-<div class="tutor-lock" id="tutor-lock" hidden>
-  <h3>Free tutor limit reached</h3>
-  <p>You have used your {{ tutor_limit }} free tutor questions for today. Unlock Tutor Pro to keep asking, with voice tutor and Code Lab included.</p>
-  <p><strong>Tutor Pro: ₦6,300 for 30 days · Paystack checkout.</strong></p>
-  <a class="btn primary" href="{{ url_for('dashboard') }}#plans">Unlock Tutor Pro</a>
-</div>
-  <p class="muted small">Answers are educational and defensive only. Your chat history on this page is kept for this browser session only.</p>
-  <p class="muted small">Stuck on a lesson? <a href="{{ url_for('academy') }}">Back to the Academy</a> and use the tutor panel on any lesson.</p>
 </section>
-
-<script>
-window.cyberLordPrepareImage = async function(file){
-  if(!/^image\/(png|jpeg|webp)$/.test(file.type)||file.size>25*1024*1024)throw new Error("Use JPG, PNG or WEBP images up to 25 MB each.");
-  let bitmap;try{bitmap=await createImageBitmap(file);}catch(e){throw new Error("This image could not be opened. Try JPG, PNG or WEBP.");}
-  try{let scale=Math.min(1,4096/Math.max(bitmap.width,bitmap.height));const canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(bitmap.width*scale));canvas.height=Math.max(1,Math.round(bitmap.height*scale));const ctx=canvas.getContext("2d");ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);let quality=.9,blob=await new Promise(r=>canvas.toBlob(r,"image/jpeg",quality));while(blob&&blob.size>4500000&&quality>.5){quality-=.08;blob=await new Promise(r=>canvas.toBlob(r,"image/jpeg",quality));}if(!blob||blob.size>4500000)throw new Error("This image is too large to optimize. Try a smaller image.");const data=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=reject;reader.readAsDataURL(blob);});return {mime_type:"image/jpeg",data};}finally{bitmap.close();}
-};
-</script>
-<script>
-(function(){
-  "use strict";
-  var LESSON = "{{ lesson_slug or '' }}";
-  var thread = document.getElementById("chat-thread");
-  var form = document.getElementById("chat-form");
-  var input = document.getElementById("chat-input");
-  var clearBtn = document.getElementById("chat-clear");
-  var KEY = "cl-tutor-chat" + (LESSON ? ":" + LESSON : "");
-  var history = [];
-
-  function scroll(){ thread.scrollTop = thread.scrollHeight; }
-
-  function add(text, role){
-    // Reuse the live voice bubble so a spoken question that was already
-    // shown as text before sending is not added twice.
-    if (role === "user") {
-      var pending = thread.querySelector("[data-voice-pending='1']");
-      if (pending && pending.textContent === text) {
-        pending.removeAttribute("data-voice-pending");
-        scroll();
-        return pending;
-      }
-    }
-    var el = document.createElement("div");
-    el.className = "chat-msg " + role;
-    el.textContent = text;
-    thread.appendChild(el);
-    scroll();
-    return el;
-  }
-
-  function showImage(data, alt){
-    var img = document.createElement("img");
-    img.className = "cl-ai-generated-image";
-    img.alt = alt || "CyberLord generated image";
-    img.src = "data:" + (data.mime_type || "image/png") + ";base64," + data.data;
-    img.style.maxWidth = "100%"; img.style.borderRadius = "12px"; img.style.display = "block";
-    thread.appendChild(img); scroll();
-  }
-
-  function renderGeneratedMedia(data){
-    (data.generated_files || []).forEach(function(file){
-      var a=document.createElement("a");a.href="data:"+(file.mime_type||"application/octet-stream")+";base64,"+file.data;
-      a.download=file.filename||"cyberlord-file";a.textContent="⬇ Download "+(file.filename||"file");a.className="cl-ai-image-download";thread.appendChild(a);
-    });
-    (data.generated_videos || []).forEach(function(video){
-      var wrap=document.createElement("div"),el=document.createElement("video"),src="data:"+(video.mime_type||"video/mp4")+";base64,"+video.data;
-      el.controls=true;el.preload="metadata";el.src=src;el.style.width="100%";el.style.maxWidth="560px";el.style.borderRadius="12px";
-      var a=document.createElement("a");a.href=src;a.download=video.filename||"cyberlord-video.mp4";a.textContent="Download video";a.className="cl-ai-image-download";
-      wrap.appendChild(el);wrap.appendChild(a);thread.appendChild(wrap);
-    });
-    if(data.file_generation_note) add(data.file_generation_note,"bot");
-    if(data.video_generation_note) add(data.video_generation_note,"bot");
-  }
-
-  function save(){
-    try{ sessionStorage.setItem(KEY, JSON.stringify(history.slice(-40).map(function(m){return {role:m.role,content:m.content};}))); }catch(e){}
-  }
-  function restore(){
-    try{
-      var raw = sessionStorage.getItem(KEY);
-      if(!raw) return;
-      var saved = JSON.parse(raw);
-      if(!Array.isArray(saved)) return;
-      saved.forEach(function(m){
-        if(m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string"){
-          add(m.content, m.role === "user" ? "user" : "bot");
-          history.push(m);
-        }
-      });
-    }catch(e){}
-  }
-
-  restore();
-
-  async function ask(text, images){
-    text = (text || "").trim();
-    images = images || [];
-    if(!text && !images.length) return;
-    if(!text) text = "Please analyse the attached picture and explain what you can see.";
-    add(text, "user");
-    history.push({role:"user", content:text, images:images});
-    save();
-    var pending = add("Thinking…", "bot");
-    try{
-      var res = await fetch("/api/ai-assistant", {
-        method:"POST",
-        headers:{"Content-Type":"application/json"},
-        body: JSON.stringify({persona:"tutor", lesson_slug: LESSON, messages: history.slice(-12)})
-      });
-      var data = await res.json();
-      pending.remove();
-      if(!res.ok){
-        if(res.status === 429 && (data.upgrade_url || data.tutor_remaining === 0)){
-          var lock = document.getElementById("tutor-lock");
-          if(lock) lock.hidden = false;
-          input.disabled = true; form.querySelector("button[type=submit]").disabled = true;
-          pending.textContent = data.error || "You have reached your free tutor limit today.";
-          scroll(); return;
-        }
-        throw new Error(data.error || "The tutor is temporarily unavailable.");
-      }
-      var _el = add(data.reply, "bot");
-      // linkify URLs in reply text
-      try{ var _t = _el.textContent; if(/https?:\/\//.test(_t)){ _el.textContent=""; _t.split(/(https?:\/\/[^\s)]+)/g).forEach(function(part){ if(/^https?:\/\//.test(part)){ var a=document.createElement("a"); a.href=part; a.target="_blank"; a.rel="noopener noreferrer"; a.textContent=part; _el.appendChild(a);} else { _el.appendChild(document.createTextNode(part)); } }); } }catch(e){}
-      if(Array.isArray(data.images) && data.images.length){
-        var grid = document.createElement("div"); grid.className = "cl-ai-images";
-        data.images.forEach(function(img){
-          var a = document.createElement("a"); a.href = img.url || "#"; a.target="_blank"; a.rel="noopener noreferrer";
-          var im = document.createElement("img"); im.src = img.thumb || img.url; im.alt = img.title || "image"; im.loading="lazy";
-          a.appendChild(im); grid.appendChild(a);
-        });
-        thread.appendChild(grid);
-      }
-      if(data.image_generation_note) add(data.image_generation_note, "bot");
-      if(Array.isArray(data.generated_images)){
-        data.generated_images.forEach(function(im){ showImage(im, "Generated image"); });
-      }
-      renderGeneratedMedia(data);
-      history.push({role:"assistant", content:data.reply});
-      save();
-    }catch(err){
-      pending.textContent = err.message || "Something went wrong. Please try again.";
-    }
-    scroll();
-  }
-
-  var imageInput = document.getElementById("tutor-image");
-  var attachBtn = document.getElementById("tutor-attach");
-  var selectedImages = [];
-  function readImages(files){
-    return Promise.all(Array.from(files || []).slice(0,4).map(function(file){
-      return window.cyberLordPrepareImage(file);
-    }));
-  }
-  if(attachBtn && imageInput) attachBtn.addEventListener("click",function(){imageInput.click();});
-  if(imageInput) imageInput.addEventListener("change",async function(){
-    try{selectedImages=await readImages(imageInput.files);attachBtn.textContent="📎 "+selectedImages.length+" attached";}
-    catch(err){alert(err.message);selectedImages=[];} imageInput.value="";
-  });
-  form.addEventListener("submit", function(e){
-    e.preventDefault();
-    var v = input.value; input.value = "";
-    var imgs=selectedImages; selectedImages=[]; if(attachBtn)attachBtn.textContent="📎 Image";
-    ask(v,imgs);
-  });
-
-  clearBtn.addEventListener("click", function(){
-    history = [];
-    try{ sessionStorage.removeItem(KEY); }catch(e){}
-    thread.innerHTML = "";
-    var intro = document.createElement("div");
-    intro.className = "chat-msg bot tutor-intro";
-    intro.textContent = "Chat cleared. What would you like to learn today?";
-    thread.appendChild(intro);
-    input.focus();
-  });
-
-  var q = new URLSearchParams(window.location.search).get("ask");
-  if(q){ ask(q); }
-})();
-</script>
+{% endblock %}
+{% block page_scripts %}
+<script src="{{ url_for('static', filename='js/tutor.js') }}?v=20261201-tutor"></script>
 {% endblock %}

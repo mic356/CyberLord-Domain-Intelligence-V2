@@ -1,4 +1,40 @@
-{% extends "base.html" %}{% block title %}{{ post.title }} · Interaction Board{% endblock %}{% block content %}
-<div class="page-heading"><a class="back-link" href="{{ url_for('interaction_board') }}">← Interaction Board</a><div class="eyebrow">{{ post.category }}</div><h1>{{ post.title }}</h1><p>Posted by {{ authors.get(post.user_id, 'Member') }} · {{ post.created_at.strftime('%d %b %Y · %H:%M') }} UTC</p></div>
-<section class="thread-wrap"><article class="thread-original"><p>{{ post.body }}</p></article><div class="thread-replies-head"><h2>Replies</h2><span>{{ replies|length }} responses</span></div>{% for reply in replies %}<article class="thread-reply"><div class="reply-meta"><strong>{{ authors.get(reply.user_id, 'Member') }}</strong><small>{{ reply.created_at.strftime('%d %b %Y · %H:%M') }} UTC</small></div><p>{{ reply.body }}</p></article>{% else %}<div class="empty-board"><p>No replies yet. Add the first helpful response.</p></div>{% endfor %}<form class="reply-form" method="post"><label for="reply-body">Write a reply</label><textarea id="reply-body" name="body" rows="4" minlength="2" maxlength="3000" placeholder="Contribute to the discussion..." required></textarea><button class="btn primary" type="submit">Post reply</button></form></section>
+{% extends "base.html" %}
+{% block title %}{{ post.title }} · Interaction Board{% endblock %}
+{% block page_styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/interaction-board.css') }}?v=20261201-board">
+{% endblock %}
+{% block content %}
+<div class="community-thread-page">
+  <a class="community-back-link" href="{{ url_for('interaction_board') }}">← Back to discussions</a>
+  <article class="community-thread-original">
+    <div class="community-post-top"><span class="community-topic">{{ post.category }}</span><time datetime="{{ post.created_at.isoformat() }}">{{ post.created_at.strftime('%d %b %Y · %H:%M') }} UTC</time></div>
+    <h1>{{ post.title }}</h1>
+    {% set author = authors.get(post.user_id, 'Member') %}
+    <div class="community-author"><span class="community-avatar" aria-hidden="true">{{ author[:1]|upper }}</span><span>Posted by <strong>{{ author }}</strong></span></div>
+    <div class="community-thread-body">{{ post.body }}</div>
+  </article>
+
+  <section class="community-reply-section" aria-labelledby="replies-heading">
+    <header class="community-reply-heading"><div><div class="eyebrow">COMMUNITY RESPONSES</div><h2 id="replies-heading">Replies</h2></div><span class="community-count">{{ replies|length }} responses</span></header>
+    {% for reply in replies %}
+    {% set reply_author = authors.get(reply.user_id, 'Member') %}
+    <article class="community-reply">
+      <header class="community-reply-meta">
+        <span class="community-author"><span class="community-avatar" aria-hidden="true">{{ reply_author[:1]|upper }}</span><strong>{{ reply_author }}</strong></span>
+        <time datetime="{{ reply.created_at.isoformat() }}">{{ reply.created_at.strftime('%d %b %Y · %H:%M') }} UTC</time>
+      </header>
+      <div class="community-thread-body">{{ reply.body }}</div>
+    </article>
+    {% else %}
+    <div class="community-empty community-empty-inline"><h3>No replies yet</h3><p>Share a helpful response to get the conversation started.</p></div>
+    {% endfor %}
+
+    <form class="community-reply-form" method="post">
+      <div class="eyebrow">ADD TO THE CONVERSATION</div>
+      <label for="reply-body">Your reply</label>
+      <textarea id="reply-body" name="body" rows="5" minlength="2" maxlength="3000" placeholder="Write a thoughtful, helpful response…" required></textarea>
+      <div class="community-reply-form-foot"><span>Be respectful. Never include private information or unapproved target details.</span><button class="btn primary" type="submit">Post reply</button></div>
+    </form>
+  </section>
+</div>
 {% endblock %}

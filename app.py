@@ -898,11 +898,36 @@ def ip_intelligence(value):
     if not ip.is_global: raise ValueError("Only public IP addresses can be queried.")
     try: ptr, _aliases, _names = socket.gethostbyaddr(str(ip))
     except Exception: ptr, _names = None, []
+    registration={"source":"RDAP public IP registry","status":"not_available"}
+    try:
+        response=requests.get(
+            "https://rdap.org/ip/"+str(ip),
+            headers={"Accept":"application/rdap+json, application/json","User-Agent":"CyberLord-IP-Intelligence/1.0"},
+            timeout=10,
+        )
+        response.raise_for_status()
+        data=response.json()
+        if not isinstance(data,dict):
+            raise ValueError("The RDAP provider returned an unexpected response.")
+        registration={
+            "source":"RDAP public IP registry",
+            "status":"available",
+            "network_name":data.get("name"),
+            "network_handle":data.get("handle"),
+            "network_type":data.get("type"),
+            "country":data.get("country"),
+            "start_address":data.get("startAddress"),
+            "end_address":data.get("endAddress"),
+        }
+    except (requests.RequestException, ValueError) as exc:
+        app.logger.info("Public IP registration lookup unavailable for %s: %s",str(ip),str(exc)[:140])
+        registration["reason"]="The public registration source could not be reached or did not return usable data."
     # Named reverse loses the source order when there is no PTR; report the
     # full name list only when the lookup actually succeeded.
     return {"ip":str(ip),"version":ip.version,"is_global":ip.is_global,"reverse_dns":ptr,
         "reverse_dns_names":list(_names)[:10] if ptr else [],
-        "rdap_url":"https://rdap.org/ip/"+str(ip),"note":"RDAP link points to registration data; allocation data does not identify a device owner or prove malicious activity."}
+        "registration":registration,
+        "rdap_url":"https://rdap.org/ip/"+str(ip),"note":"RDAP provides public network-allocation details. It does not identify a device owner or prove malicious activity."}
 
 
 # ---------------------------------------------------------------------------
@@ -1454,6 +1479,11 @@ def academy():
         })
     total_done = sum(c["done"] for c in courses)
     total_all = sum(c["total"] for c in courses)
+    continue_lesson = next(
+        (lesson for block in courses if not block["locked"]
+         for lesson in block["lessons"] if not lesson["done"]),
+        None,
+    )
     completed_rows = [p for p in progress.values() if p.completed_at]
     xp_points = (len(completed_rows) * 100) + sum(max(0, min(100, int(p.best_score or 0))) // 10 * 2 for p in progress.values())
     badges = []
@@ -1462,6 +1492,7 @@ def academy():
     if total_done >= 10: badges.append({"icon":"🛡️","name":"Security Learner","detail":"Completed ten lessons"})
     if any((p.best_score or 0) == 100 for p in completed_rows): badges.append({"icon":"🎯","name":"Perfect Score","detail":"Earned 100% on a lesson"})
     return render_template("academy.html", courses=courses, completed=total_done, total=total_all,
+                           continue_lesson=continue_lesson,
                            xp_points=xp_points, badges=badges)
 
 @app.route("/academy/<slug>", methods=["GET", "POST"])
@@ -1670,7 +1701,12 @@ def tutor():
     browser session (sessionStorage) by templates/tutor.html."""
     lesson_slug = (request.args.get("lesson") or "").strip()
     lesson = next((x for x in ACADEMY_LESSONS if x["slug"] == lesson_slug), None)
-    return render_template("tutor.html", lesson_slug=lesson["slug"] if lesson else "", tutor_pro=tutor_pro_active(current_user), tutor_remaining=tutor_remaining(current_user), tutor_limit=TUTOR_FREE_DAILY_LIMIT, tutor_pro_expires_at=getattr(current_user, "tutor_pro_expires_at", None))
+    return render_template("tutor.html", lesson_slug=lesson["slug"] if lesson else "",
+                           lesson_title=lesson["title"] if lesson else "",
+                           tutor_pro=tutor_pro_active(current_user),
+                           tutor_remaining=tutor_remaining(current_user),
+                           tutor_limit=TUTOR_FREE_DAILY_LIMIT,
+                           tutor_pro_expires_at=getattr(current_user, "tutor_pro_expires_at", None))
 
 
 @app.route("/interaction-board")
@@ -1885,6 +1921,8 @@ def run_tool(tool):
                 elif tool=="cve":
                     tech=technology_fingerprint(domain)
                     result={"target":domain,"technology_evidence":tech,"cve_matches":[],"message":"No verified product/version pair was identified. CVE matches are intentionally withheld rather than guessed.","next_step":"Confirm exact product and version from authoritative asset inventory before mapping advisories."}
+        if isinstance(result, dict):
+            result.setdefault("checked_at", datetime.now(timezone.utc).isoformat())
         save_scan(tool,target,result)
         return jsonify(result=result)
     except ValueError as e: return jsonify(error=str(e)),400

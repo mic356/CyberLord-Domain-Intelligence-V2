@@ -1,3 +1,104 @@
-<!doctype html><html lang="en"><head><link rel="icon" type="image/svg+xml" href="{{ url_for('static',filename='favicon.svg') }}"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#07111d"><title>Sign in | CyberLord Cyber Intelligence</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet"><script>(function(){try{var t=localStorage.getItem('cl-theme');if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;}else{document.documentElement.dataset.theme='light';}}catch(e){document.documentElement.dataset.theme='light';}})();</script><link rel="stylesheet" href="{{ url_for('static',filename='theme.css') }}"><link rel="stylesheet" href="{{ url_for('static',filename='css/tokens.css') }}"><link rel="stylesheet" href="{{ url_for('static',filename='css/pages-auth.css') }}"></head><body class="login-page"><button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch between light and dark theme" aria-pressed="false"><span class="icon-moon" aria-hidden="true">☾</span><span class="icon-sun" aria-hidden="true">☀</span></button><main class="card"><div class="brand">CYBER<span>LORD</span></div><div class="sub">DOMAIN INTELLIGENCE PLATFORM</div><div class="eyebrow">SECURE WORKSPACE ACCESS</div><h1 id="heading">Welcome back.</h1><p>Sign in to access your cybersecurity operations centre. New here? Create a workspace account in seconds.</p><div class="tabs"><button id="loginTab" class="active" type="button">Sign in</button><button id="registerTab" type="button">Create account</button></div><form id="authForm"><label for="email">EMAIL ADDRESS</label><input id="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com"><label for="password">PASSWORD</label><input id="password" type="password" autocomplete="current-password" required minlength="12" maxlength="128" placeholder="At least 12 characters"><button class="submit" id="submit" type="submit">Sign in securely ↗</button></form><div class="message" id="message" role="status"></div><div class="foot">Responsible intelligence · authorised defensive use only</div></main><script>
-let mode='login';const $=id=>document.getElementById(id);function setMode(m){mode=m;$('loginTab').classList.toggle('active',m==='login');$('registerTab').classList.toggle('active',m==='register');$('heading').textContent=m==='login'?'Welcome back.':'Create your workspace.';$('submit').textContent=m==='login'?'Sign in securely ↗':'Create account ↗';$('password').autocomplete=m==='login'?'current-password':'new-password';$('message').textContent=''}$('loginTab').onclick=()=>setMode('login');$('registerTab').onclick=()=>setMode('register');$('authForm').onsubmit=async e=>{e.preventDefault();const b=$('submit');b.disabled=true;b.textContent='Please wait…';$('message').textContent='';try{const r=await fetch('/api/'+mode,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:$('email').value,password:$('password').value})});const d=await r.json();if(!r.ok)throw Error(d.error||'Authentication failed');location.href='/'}catch(err){$('message').textContent=err.message;b.disabled=false;b.textContent=mode==='login'?'Sign in securely ↗':'Create account ↗'}};
-</script><script>(function(){var root=document.documentElement;var btn=document.getElementById("theme-toggle");function sync(){var l=root.dataset.theme==="light";if(btn)btn.setAttribute("aria-pressed",String(l));}sync();if(btn){btn.addEventListener("click",function(){var n=root.dataset.theme==="light"?"dark":"light";root.dataset.theme=n;try{localStorage.setItem("cl-theme",n);}catch(e){}sync();});}})();</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static',filename='favicon.svg') }}">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f4f6f6">
+  <title>Sign in | CyberLord Cyber Intelligence</title>
+  <script>
+    (function () {
+      try {
+        var theme = localStorage.getItem('cl-theme');
+        document.documentElement.dataset.theme = theme === 'dark' ? 'dark' : 'light';
+      } catch (error) {
+        document.documentElement.dataset.theme = 'light';
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="{{ url_for('static',filename='theme.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static',filename='css/tokens.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static',filename='css/pages-auth.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static',filename='css/professional.css') }}">
+</head>
+<body class="login-page">
+  <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch between light and dark theme" aria-pressed="false">
+    <span class="icon-moon" aria-hidden="true">☾</span>
+    <span class="icon-sun" aria-hidden="true">☀</span>
+  </button>
+  <main class="card">
+    <div class="brand">CyberLord</div>
+    <div class="sub">DOMAIN INTELLIGENCE</div>
+    <div class="eyebrow">SECURE WORKSPACE ACCESS</div>
+    <h1 id="heading">Welcome back.</h1>
+    <p>Sign in to access your CyberLord workspace. New here? Create an account to get started.</p>
+    <div class="tabs">
+      <button id="loginTab" class="active" type="button">Sign in</button>
+      <button id="registerTab" type="button">Create account</button>
+    </div>
+    <form id="authForm">
+      <label for="email">EMAIL ADDRESS</label>
+      <input id="email" type="email" autocomplete="email" required maxlength="254" placeholder="you@example.com">
+      <label for="password">PASSWORD</label>
+      <input id="password" type="password" autocomplete="current-password" required minlength="12" maxlength="128" placeholder="At least 12 characters">
+      <button class="submit" id="submit" type="submit">Sign in securely</button>
+    </form>
+    <div class="message" id="message" role="status"></div>
+    <div class="foot">Responsible intelligence · authorised defensive use only</div>
+  </main>
+  <script>
+    let mode = 'login';
+    const $ = id => document.getElementById(id);
+    function setMode(nextMode) {
+      mode = nextMode;
+      $('loginTab').classList.toggle('active', mode === 'login');
+      $('registerTab').classList.toggle('active', mode === 'register');
+      $('heading').textContent = mode === 'login' ? 'Welcome back.' : 'Create your workspace.';
+      $('submit').textContent = mode === 'login' ? 'Sign in securely' : 'Create account';
+      $('password').autocomplete = mode === 'login' ? 'current-password' : 'new-password';
+      $('message').textContent = '';
+    }
+    $('loginTab').onclick = () => setMode('login');
+    $('registerTab').onclick = () => setMode('register');
+    $('authForm').onsubmit = async event => {
+      event.preventDefault();
+      const button = $('submit');
+      button.disabled = true;
+      button.textContent = 'Please wait…';
+      $('message').textContent = '';
+      try {
+        const response = await fetch('/api/' + mode, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: $('email').value, password: $('password').value })
+        });
+        const result = await response.json();
+        if (!response.ok) throw Error(result.error || 'Authentication failed');
+        location.href = '/';
+      } catch (error) {
+        $('message').textContent = error.message;
+        button.disabled = false;
+        button.textContent = mode === 'login' ? 'Sign in securely' : 'Create account';
+      }
+    };
+  </script>
+  <script>
+    (function () {
+      var root = document.documentElement;
+      var button = document.getElementById('theme-toggle');
+      function sync() {
+        if (button) button.setAttribute('aria-pressed', String(root.dataset.theme === 'light'));
+      }
+      sync();
+      if (button) {
+        button.addEventListener('click', function () {
+          var nextTheme = root.dataset.theme === 'light' ? 'dark' : 'light';
+          root.dataset.theme = nextTheme;
+          try { localStorage.setItem('cl-theme', nextTheme); } catch (error) {}
+          sync();
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

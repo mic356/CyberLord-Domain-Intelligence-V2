@@ -1,5 +1,25 @@
 (function () {
   "use strict";
+  const search = document.getElementById("academy-search");
+  const courseCards = [...document.querySelectorAll("[data-course-card]")];
+  const searchStatus = document.getElementById("academy-search-status");
+
+  if (search && searchStatus) {
+    search.addEventListener("input", () => {
+      const query = search.value.trim().toLocaleLowerCase();
+      let visible = 0;
+      courseCards.forEach((course) => {
+        const matches = !query || course.dataset.search.toLocaleLowerCase().includes(query);
+        course.hidden = !matches;
+        if (matches) visible += 1;
+      });
+      searchStatus.textContent = visible === 1
+        ? "1 learning path"
+        : visible + " learning paths";
+      if (query && visible === 0) searchStatus.textContent = "No matching courses or lessons.";
+    });
+  }
+
   const card = document.querySelector(".academy-live-quiz");
   if (!card) return;
   const slug = card.dataset.lessonSlug;
