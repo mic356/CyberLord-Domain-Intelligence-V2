@@ -155,6 +155,37 @@
     if (data.video_generation_note) addMessage(data.video_generation_note, "bot");
     if (data.video_generation_job_id) watchVideo(data.video_generation_job_id);
 
+    const sourceLinks = Array.isArray(data.source_links) ? data.source_links : [];
+    const safeSources = sourceLinks.map((source) => {
+      if (!source || typeof source !== "object") return null;
+      try {
+        const url = new URL(source.url || "");
+        if (url.protocol !== "https:" || url.username || url.password) return null;
+        return { url: url.href, title: String(source.title || url.hostname).slice(0, 160) };
+      } catch (error) {
+        return null;
+      }
+    }).filter(Boolean);
+    if (safeSources.length) {
+      const section = document.createElement("section");
+      section.className = "ai-source-links";
+      const heading = document.createElement("strong");
+      heading.textContent = "Sources";
+      const list = document.createElement("ul");
+      safeSources.forEach((source) => {
+        const item = document.createElement("li");
+        const link = document.createElement("a");
+        link.href = source.url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = source.title;
+        item.appendChild(link);
+        list.appendChild(item);
+      });
+      section.append(heading, list);
+      thread.appendChild(section);
+    }
+
     if (Array.isArray(data.images) && data.images.length) {
       const grid = document.createElement("div");
       grid.className = "tutor-search-results";

@@ -33,7 +33,7 @@ r = c.get("/tutor")
 check("anon /tutor -> 302", r.status_code == 302, str(r.status_code))
 
 # logged-in user for /api/ai-assistant
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 with appmod.app.app_context():
     u = appmod.User(email="groqtest@test.local")
     u.set_password("testpass123")
@@ -42,6 +42,28 @@ with appmod.app.app_context():
     appmod.db.session.commit()
 appmod._rate_store.clear()
 c.post("/login", data={"email": "groqtest@test.local", "password": "testpass123"}, follow_redirects=False)
+with appmod.app.app_context():
+    history_user = appmod.User.query.filter_by(email="groqtest@test.local").first()
+    history_rows = [
+        ("domain_scan", "alpha.example", {"found": False}),
+        ("dns_lookup", "beta.example", {"status": "source_unavailable"}),
+        ("domain_scan", "gamma.example", {"findings": [{"title": "Review DNS"}]}),
+        ("email_lookup", "delta.example", {"found": False}),
+        ("dns_lookup", "epsilon.example", {"status": "ok"}),
+        ("domain_scan", "zeta.example", {"found": True}),
+    ]
+    for tool, target, result in history_rows:
+        appmod.db.session.add(appmod.ScanHistory(
+            user_id=history_user.id, tool=tool, target=target,
+            result_json=json.dumps(result),
+            created_at=datetime.now(timezone.utc).replace(tzinfo=None)))
+    appmod.db.session.commit()
+history_page = c.get("/dashboard")
+history_html = history_page.get_data(as_text=True)
+check("dashboard renders searchable, status-filtered scan history",
+      history_page.status_code == 200 and 'id="history-search"' in history_html
+      and 'id="history-tool-filter"' in history_html and 'id="history-status-filter"' in history_html
+      and "Exposure reported" in history_html and "Source unavailable" in history_html)
 
 def ask():
     appmod._rate_store.clear()
@@ -58,6 +80,9 @@ body = r.get_json() or {}
 check("no keys: /api/ai-assistant 200", r.status_code == 200, str(r.status_code))
 check("no keys: reply returned", bool(body.get("reply")), str(body)[:120])
 check("no keys: mode is built-in-fallback", body.get("mode") == "built-in-fallback", str(body))
+with appmod.app.app_context():
+    remembered = appmod._memory_store().load(str(appmod.User.query.filter_by(email="groqtest@test.local").first().id))
+check("successful chat stores a short account topic", any(row.get("kind") == "topic" and "toyota corolla" in row.get("summary", "").lower() for row in remembered))
 
 # 2) fake GROQ_API_KEY -> request goes to Groq endpoint, failure falls back silently
 os.environ["GROQ_API_KEY"] = "fake-key-123"
@@ -124,6 +149,60 @@ check("Gemini request uses the configured key and default model",
       seen_gemini.get("headers", {}).get("x-goog-api-key") == "fake-gemini-key"
       and "/models/gemini-3.8-flash:generateContent" in seen_gemini.get("url", ""),
       str(seen_gemini))
+
+# 4a) Public-link requests use Gemini grounding and expose only safe HTTPS sources.
+class FakeGroundedGeminiResp(FakeGeminiResp):
+    def json(self):
+        return {"candidates": [{
+            "content": {"parts": [{"text": "The page covers account security."}]},
+            "groundingMetadata": {"groundingChunks": [
+                {"web": {"uri": "https://docs.example.org/security", "title": "Security guide"}},
+                {"web": {"uri": "http://insecure.example.org"}},
+                {"web": {"uri": "https://user:secret@example.org/private"}},
+            ]},
+        }]}
+seen_grounded = {}
+def fake_grounded_post(url, **kw):
+    seen_grounded["url"] = url
+    seen_grounded["payload"] = kw.get("json", {})
+    return FakeGroundedGeminiResp()
+with mock.patch.object(appmod.requests, "post", fake_grounded_post):
+    r = c.post("/api/ai-assistant", json={"persona": "main", "messages": [
+        {"role": "user", "content": "Summarize https://docs.example.org/article"}
+    ]})
+grounded_body = r.get_json() or {}
+check("link request enables Google Search grounding",
+      bool(seen_grounded.get("payload", {}).get("tools", [{}])[0].get("google_search") is not None))
+check("grounded link request returns verified HTTPS sources",
+      grounded_body.get("source_links") == [{"title": "Security guide", "url": "https://docs.example.org/security"}],
+      str(grounded_body.get("source_links")))
+
+# Without Gemini grounding, link requests must not be answered from guesswork.
+with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "", "GROQ_API_KEY": ""}):
+    r = c.post("/api/ai-assistant", json={"persona": "main", "messages": [
+        {"role": "user", "content": "Please review https://docs.example.org/article"}
+    ]})
+link_unavailable = r.get_json() or {}
+check("link lookup without Gemini is transparent",
+      link_unavailable.get("mode") == "web-lookup-unavailable" and "couldn't verify" in link_unavailable.get("reply", "").lower(),
+      str(link_unavailable))
+
+# Tutor prompts receive bounded, query-relevant curated knowledge.
+seen_tutor = {}
+def fake_tutor_post(url, **kw):
+    seen_tutor["payload"] = kw.get("json", {})
+    return FakeGeminiResp()
+tutor_lesson = appmod.ACADEMY_LESSONS[0]
+with mock.patch.object(appmod.requests, "post", fake_tutor_post):
+    r = c.post("/api/ai-assistant", json={
+        "persona": "tutor",
+        "lesson_slug": tutor_lesson["slug"],
+        "messages": [{"role": "user", "content": "Explain phishing and email defense"}],
+    })
+tutor_prompt_parts = (((seen_tutor.get("payload") or {}).get("systemInstruction") or {}).get("parts") or [])
+tutor_prompt = "\n".join(part.get("text", "") for part in tutor_prompt_parts if isinstance(part, dict))
+check("Tutor prompt includes relevant curated knowledge",
+      r.status_code == 200 and "Relevant curated CyberLord knowledge-base entries" in tutor_prompt and "phishing" in tutor_prompt.lower())
 
 # 5) A Gemini provider failure moves to the configured Groq backup.
 os.environ["GROQ_API_KEY"] = "fake-groq-key"

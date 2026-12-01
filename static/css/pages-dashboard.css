@@ -340,6 +340,107 @@
   margin-top: 16px;
 }
 
+.history-controls {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.5fr) repeat(2, minmax(180px, 1fr));
+  gap: 12px;
+  margin: 18px 0 8px;
+}
+
+.history-controls label {
+  margin: 0;
+  color: var(--text-soft);
+  font-size: 0.76rem;
+  font-weight: 650;
+}
+
+.history-controls input,
+.history-controls select {
+  min-height: 42px;
+  margin-top: 6px;
+  padding: 9px 11px;
+  font-size: 0.84rem;
+}
+
+.history-match-count {
+  min-height: 1.2em;
+  margin: 8px 0;
+  color: var(--text-soft);
+  font-size: 0.76rem;
+}
+
+.history-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 18px;
+  padding: 15px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.history-item[hidden] {
+  display: none;
+}
+
+.history-main {
+  min-width: 0;
+}
+
+.history-item-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--text-soft);
+  font-size: 0.72rem;
+}
+
+.history-tool {
+  color: var(--accent);
+  font-weight: 750;
+}
+
+.history-item h3 {
+  margin: 4px 0 7px;
+  overflow-wrap: anywhere;
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+.history-status {
+  display: inline-flex;
+  padding: 3px 8px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-soft);
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+.history-status.review {
+  border-color: color-mix(in srgb, #d49a32 38%, var(--line));
+  color: #8c5c00;
+}
+
+.history-status.unavailable,
+.history-status.unknown {
+  border-color: color-mix(in srgb, #d74646 35%, var(--line));
+  color: #a52c3b;
+}
+
+.history-download {
+  flex: 0 0 auto;
+  justify-content: flex-end;
+}
+
+.history-no-results {
+  margin: 14px 0 0;
+}
+
+#history-toggle {
+  margin-top: 14px;
+}
+
 @media (max-width: 700px) {
   .dashboard-page {
     width: 100%;
@@ -380,6 +481,20 @@
   .dashboard-heading,
   .dashboard-section-heading {
     gap: 10px;
+  }
+
+  .history-controls {
+    grid-template-columns: 1fr;
+  }
+
+  .history-item {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .history-download {
+    justify-content: flex-start;
   }
 
 }

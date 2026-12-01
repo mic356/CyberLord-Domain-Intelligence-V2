@@ -129,7 +129,46 @@
   });
 })();
 </script>
-<section class="panel" id="activity"><div class="eyebrow">RECENT ACTIVITY</div><h2>Scan history</h2><p class="muted">Showing your latest 5 scans. Use See all to expand the list. You can download or delete your own scan records.</p>{% if history %}<div class="history" id="scan-history">{% for item in history %}<div class="history-item{% if loop.index > 5 %} history-extra{% endif %}"><span>{{ item.tool|replace('_',' ')|title }}</span><b>{{ item.target }}</b><small>{{ item.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</small><span class="history-download"><a class="btn small ghost" href="{{ url_for('download_scan', scan_id=item.id, format='json') }}">Download JSON</a><a class="btn small ghost" href="{{ url_for('download_scan', scan_id=item.id, format='txt') }}">Download TXT</a><a class="btn small ghost" href="{{ url_for('download_scan', scan_id=item.id, format='pdf') }}">Download PDF</a><form method="post" action="{{ url_for('delete_scan', scan_id=item.id) }}" class="delete-history-form" onsubmit="return confirm('Delete this scan activity? This cannot be undone.');"><button class="btn small danger" type="submit">Delete</button></form></span></div>{% endfor %}</div>{% if history|length > 5 %}<button type="button" class="btn small ghost" id="history-toggle" aria-expanded="false">See all {{ history|length }} activities</button>{% endif %}{% else %}<p class="muted">Your completed checks will appear here.</p>{% endif %}</section>
+<section class="panel" id="activity" aria-labelledby="history-heading">
+  <div class="eyebrow">RECENT ACTIVITY</div>
+  <h2 id="history-heading">Scan history</h2>
+  <p class="muted">Review recent checks, their reported status, and download a report. Showing up to {{ history|length }} of {{ history_total }} saved scans.</p>
+  {% if history %}
+  <div class="history-controls" role="group" aria-label="Filter scan history">
+    <label for="history-search">Search history<input type="search" id="history-search" placeholder="Search a target or tool"></label>
+    <label for="history-tool-filter">Tool<select id="history-tool-filter"><option value="">All tools</option>{% for tool in history_tools %}<option value="{{ tool }}">{{ tool_names.get(tool, tool|replace('_',' ')|title) }}</option>{% endfor %}</select></label>
+    <label for="history-status-filter">Status<select id="history-status-filter"><option value="">All statuses</option><option value="complete">No issue reported / results saved</option><option value="review">Exposure or findings to review</option><option value="unavailable">Source unavailable</option><option value="unknown">Result unavailable</option></select></label>
+  </div>
+  <p class="history-match-count" id="history-match-count" aria-live="polite"></p>
+  <div class="history" id="scan-history">
+    {% for row in history_rows %}
+    {% set item = row.item %}
+    <article class="history-item{% if loop.index > 5 %} history-extra{% endif %}" data-tool="{{ item.tool }}" data-status="{{ row.status.kind }}" data-search="{{ (item.target ~ ' ' ~ tool_names.get(item.tool, item.tool|replace('_',' ')))|lower }}" {% if loop.index > 5 %}hidden{% endif %}>
+      <div class="history-main">
+        <div class="history-item-meta">
+          <span class="history-tool">{{ tool_names.get(item.tool, item.tool|replace('_',' ')|title) }}</span>
+          <time datetime="{{ item.created_at.isoformat() }}">{{ item.created_at.strftime('%Y-%m-%d %H:%M UTC') }}</time>
+        </div>
+        <h3>{{ item.target }}</h3>
+        <span class="history-status {{ row.status.kind }}">{{ row.status.label }}</span>
+      </div>
+      <div class="history-download" aria-label="Report actions">
+        <a class="btn small ghost" href="{{ url_for('download_scan', scan_id=item.id, format='json') }}">JSON</a>
+        <a class="btn small ghost" href="{{ url_for('download_scan', scan_id=item.id, format='txt') }}">Text</a>
+        <a class="btn small ghost" href="{{ url_for('download_scan', scan_id=item.id, format='pdf') }}">PDF</a>
+        <form method="post" action="{{ url_for('delete_scan', scan_id=item.id) }}" class="delete-history-form" onsubmit="return confirm('Delete this scan activity? This cannot be undone.');">
+          <button class="btn small danger" type="submit">Delete</button>
+        </form>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  <p class="muted history-no-results" id="history-no-results" hidden>No scans match those filters.</p>
+  {% if history|length > 5 %}<button type="button" class="btn small ghost" id="history-toggle" aria-expanded="false">See all {{ history|length }} recent scans</button>{% endif %}
+  {% else %}
+  <p class="muted">Your completed checks will appear here.</p>
+  {% endif %}
+</section>
 
 <!-- CyberLord AI customer-support assistant -->
 <div class="cl-ai-launcher-wrap">

@@ -718,6 +718,21 @@ def _topic_matches(query):
     return ranked[:3]
 
 
+def retrieve_topic_context(query, limit=3, max_chars=5000):
+    """Return bounded, curated cybersecurity knowledge relevant to a query."""
+    matches = _topic_matches(query)[:max(1, min(int(limit), 5))]
+    results = []
+    used = 0
+    for score, title, body in matches:
+        remaining = max_chars - used
+        if remaining <= 0:
+            break
+        content = str(body)[:remaining]
+        results.append({"topic": title, "content": content, "score": score})
+        used += len(content)
+    return results
+
+
 def _live_cve(query):
     match = re.search(r"CVE-\d{4}-\d{4,7}", query, re.I)
     if not match:

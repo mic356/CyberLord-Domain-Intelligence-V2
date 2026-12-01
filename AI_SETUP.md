@@ -32,6 +32,14 @@ Groq exposes an OpenAI-compatible API. Whether your account has free usage, what
 - Provider failures are logged server-side. The JSON response includes a `mode` value so you can distinguish Gemini, Groq and built-in fallback during testing.
 - Keys never appear in browser JavaScript, templates or static files.
 
+## Web lookup, coding and memory
+
+- When Gemini is configured, explicit public-link requests and current-information requests use Google Search grounding. The response can show verified HTTPS sources returned by Gemini. CyberLord does not fetch arbitrary user URLs directly. If grounded search is unavailable, explicit link requests return a clear unavailable message rather than falling back to an ungrounded answer.
+- Groq and the built-in knowledge base do not browse the web. They continue to handle ordinary questions when Gemini is unavailable.
+- With Gemini or Groq configured, the main AI can draft, explain, review and debug code, but does not execute code in chat. Without a provider key, the built-in knowledge base is a limited fallback. The separate Academy Code Lab is the supported code-execution surface and has its own restrictions.
+- For signed-in accounts, successful AI conversations can store a short, redacted topic summary in the app database to help with continuity. This is private account memory, not conversation transcript storage and not model training. Explicit “remember” requests and Academy lesson progress continue to use the same memory system. Gemini and Groq do not learn or update their model weights from these conversations.
+- Scan history shows up to the latest 50 records on the dashboard with target/tool search, status filters and per-record report actions. Filters operate on those loaded recent records.
+
 ## Voice (no key needed)
 
 The speaker ("Listen") buttons use the browser's built-in Web Speech API (`speechSynthesis`), which is free and works on phones and desktops. Where the browser does not support it, the buttons simply do not appear.

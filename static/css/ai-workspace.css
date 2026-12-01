@@ -399,6 +399,30 @@ body.tutor-page {
   padding: 8px;
 }
 
+.ai-source-links {
+  width: min(100%, 780px);
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel);
+  color: var(--text-soft);
+  font-size: 0.78rem;
+}
+
+.ai-source-links ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+.ai-source-links a {
+  color: var(--accent);
+  overflow-wrap: anywhere;
+}
+
 .tutor-compose-area {
   flex: 0 0 auto;
   padding: 12px clamp(16px, 5vw, 72px) 14px;
