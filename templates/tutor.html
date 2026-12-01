@@ -74,10 +74,10 @@
         <div class="tutor-composer">
           <textarea id="chat-input" maxlength="1800" rows="1" placeholder="Message the Academy tutor…" aria-label="Message the Academy tutor" {% if tutor_remaining == 0 and not tutor_pro %}disabled{% endif %}></textarea>
           <div class="tutor-composer-actions">
-            <button type="button" class="tutor-icon-button" id="tutor-attach" aria-label="Attach an image" title="Attach up to four images">＋</button>
+            <button type="button" class="tutor-icon-button" id="tutor-attach" aria-label="Attach an image" aria-controls="tutor-image" title="Attach up to four images">＋</button>
             <span class="tutor-composer-spacer"></span>
-            <button type="button" class="btn voice-toggle" data-voice-toggle aria-pressed="false" aria-label="Listen to the tutor reply" title="Listen to the reply">🔈</button>
-            <button type="button" class="btn mic-btn" data-mic-btn aria-label="Start voice input" title="Tap to speak; tap again to stop">🎙</button>
+            <button type="button" class="btn voice-toggle" data-voice-toggle aria-pressed="false" aria-label="Listen to the tutor reply" title="Listen to the latest reply">🔈</button>
+            <button type="button" class="btn mic-btn" data-mic-btn aria-label="Start voice input" title="Tap to speak; tap again to stop, then review and send">🎙</button>
             <button class="tutor-send" type="submit" aria-label="Send message" title="Send message" {% if tutor_remaining == 0 and not tutor_pro %}disabled{% endif %}>↑</button>
           </div>
         </div>

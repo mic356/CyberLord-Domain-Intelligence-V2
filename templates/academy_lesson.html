@@ -59,11 +59,11 @@
           <div class="tutor-messages" aria-live="polite"></div>
           <form class="tutor-form">
             <input type="text" placeholder="Ask about {{ lesson.title }}…" aria-label="Ask the tutor about this lesson">
-            <input type="file" class="tutor-image-input" accept="image/png,image/jpeg,image/webp" multiple hidden>
-            <button type="button" class="btn tutor-image-attach" aria-label="Attach an image">📎 Image</button>
+            <input type="file" class="tutor-image-input" id="lesson-tutor-image" accept="image/png,image/jpeg,image/webp" multiple hidden>
+            <button type="button" class="btn tutor-image-attach" aria-label="Attach an image" aria-controls="lesson-tutor-image">📎 Image</button>
             <button class="btn primary" type="submit">Send</button>
-            <button type="button" class="btn voice-toggle" data-voice-toggle aria-pressed="false" aria-label="Listen to the tutor reply" title="Listen to the reply">🔈</button>
-            <button type="button" class="btn mic-btn" data-mic-btn aria-label="Press and hold to talk" title="Press and hold to talk — release to send">🎙</button>
+            <button type="button" class="btn voice-toggle" data-voice-toggle aria-pressed="false" aria-label="Listen to the tutor reply" title="Listen to the latest reply">🔈</button>
+            <button type="button" class="btn mic-btn" data-mic-btn aria-label="Start voice input" title="Tap to speak; tap again to stop, then review and send">🎙</button>
           </form>
           <div class="tutor-lock" id="tutor-lock" hidden>
             <h3>Free tutor limit reached</h3>

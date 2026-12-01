@@ -877,3 +877,69 @@ body.tutor-page {
     transition-duration: 0.01ms !important;
   }
 }
+
+.tutor-mark {
+  border-color: transparent;
+  background: linear-gradient(135deg, var(--accent), var(--link));
+  color: #fff;
+  box-shadow: 0 8px 20px rgba(22, 110, 125, 0.18);
+}
+
+.tutor-welcome {
+  background: linear-gradient(145deg, var(--surface-2), var(--panel) 64%);
+}
+
+.tutor-suggestions button,
+.cl-ai-options button {
+  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+
+.tutor-suggestions button:hover,
+.cl-ai-options button:hover {
+  transform: translateY(-1px);
+}
+
+.cl-ai-head {
+  border-bottom: 1px solid var(--line);
+}
+
+.cl-ai-spark {
+  color: #c38b52;
+}
+
+.voice-status {
+  display: block;
+  min-height: 1em;
+  margin: 4px 2px 0;
+  color: var(--muted);
+  font-size: 0.74rem;
+  line-height: 1.45;
+}
+
+.voice-status:empty {
+  display: none;
+}
+
+.voice-toggle.speaking {
+  border-color: var(--link);
+  background: var(--surface-3);
+  color: var(--link);
+}
+
+.mic-btn.listening {
+  border-color: var(--danger-text);
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  animation: clPulse 1s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tutor-suggestions button,
+  .cl-ai-options button {
+    transition: none;
+  }
+}
+
+input[type="file"][hidden] {
+  display: none !important;
+}
