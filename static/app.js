@@ -232,30 +232,6 @@ if(toolsToggle){
   });
 }
 
-// Add relevant, locally stored people-at-work photography to each tool card.
-(function(){
- const photoByTool={
-  domain:"course-webapp.jpg",technology:"course-webapp.jpg",attack_surface:"course-webapp.jpg",cve:"course-webapp.jpg",deep_scan:"course-webapp.jpg",
-  dns:"course-network.jpg",subdomains:"course-network.jpg",ip:"course-network.jpg",port:"course-network.jpg",compare:"course-foundations.jpg",
-  email:"course-email.jpg",email_review:"course-email.jpg",breach:"course-forensics.jpg",phone:"course-career.jpg"
- };
- document.querySelectorAll(".tool-card").forEach(card=>{
-  const form=card.querySelector(".scan-form");
-  const tool=form&&form.dataset.tool;
-  if(!tool||!photoByTool[tool])return;
-  const image=document.createElement("img");
-  image.className="tool-photo";
-  image.src="/static/academy/"+photoByTool[tool];
-  image.alt="";
-  image.loading="lazy";
-  image.decoding="async";
-  image.setAttribute("aria-hidden","true");
-  const top=card.querySelector(".tool-top");
-  if(top)top.before(image);
-  else card.prepend(image);
- });
-})();
-
 // Copy public payment destinations and bank account numbers with a clear confirmation.
 document.querySelectorAll(".copy-value").forEach(button=>{
   button.addEventListener("click",async()=>{

@@ -1,6 +1,6 @@
 # CyberLord AI setup (Gemini + Groq)
 
-The CyberLord tutor and the main AI assistant answer through a provider chain: **Gemini (if `GEMINI_API_KEY` is set) -> Groq (if `GROQ_API_KEY` is set) -> built-in knowledge base**. The first configured key wins; on error or timeout (12s) the server silently moves to the next provider in the chain, and the built-in knowledge base is last. No key is stored in this repo. Do NOT paste a real key into any file here.
+The CyberLord tutor and the main AI assistant answer through a provider chain: **Gemini (if `GEMINI_API_KEY` is set) -> Groq (if `GROQ_API_KEY` is set) -> built-in knowledge base**. Gemini is tried first when configured; if its request fails, Groq is tried next when configured. The built-in knowledge base remains available if neither provider succeeds. Gemini requests use a bounded timeout and limited retries; Groq requests use a 12-second timeout. No key is stored in this repo. Do NOT paste a real key into any file here.
 
 ## Option 1: Gemini (primary, when configured)
 
@@ -26,7 +26,7 @@ Groq exposes an OpenAI-compatible API. Whether your account has free usage, what
 ## Where it sits in the chain
 
 - Both the lesson tutor panels and the full-page `/tutor` dashboard call the server endpoint `/api/ai-assistant`.
-- The server tries `GEMINI_API_KEY` first (Google Gemini API, `gemini-3.8-flash` by default, 12-second timeout).
+- The server tries `GEMINI_API_KEY` first (Google Gemini API, `gemini-3.8-flash` by default, bounded timeout with limited retries).
 - If Gemini is unset or fails, it tries `GROQ_API_KEY` second (OpenAI-compatible endpoint `https://api.groq.com/openai/v1/chat/completions`, `openai/gpt-oss-20b` by default, 12-second timeout).
 - If both are unset or fail, the built-in knowledge base (`cyberlord_ai.py`) answers.
 - Provider failures are logged server-side. The JSON response includes a `mode` value so you can distinguish Gemini, Groq and built-in fallback during testing.

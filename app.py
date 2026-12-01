@@ -386,6 +386,22 @@ TOOL_NAMES = {
     "breach": "Breach Exposure", "attack_surface": "Attack Surface Map",
     "cve": "CVE Intelligence", "compare": "Compare Domains", "port": "Limited Port Scanner", "deep_scan": "Deep Scan"
 }
+TOOL_VISUALS = {
+    "domain": ("http-tls-headers.svg", "HTTP, TLS and website security headers"),
+    "subdomains": ("subdomain-intelligence.svg", "A domain mapped to its public subdomains"),
+    "email": ("spf-dkim-dmarc.svg", "SPF, DKIM and DMARC email authentication"),
+    "dns": ("dns-security.svg", "DNS records and domain controls"),
+    "technology": ("technology-fingerprint.svg", "Technology clues in public website responses"),
+    "ip": ("networking-essentials.svg", "IP addresses and network endpoints"),
+    "phone": ("phone-intelligence.svg", "Phone number format and region metadata"),
+    "email_review": ("phishing-anatomy.svg", "Email sender, link and message indicators"),
+    "breach": ("breach-exposure.svg", "Available breach reports and account-safety steps"),
+    "attack_surface": ("attack-surface-map.svg", "A domain mapped to approved hosts and services"),
+    "cve": ("cve-triage.svg", "CVE triage by product, version, exposure and impact"),
+    "compare": ("domain-comparison.svg", "Side-by-side comparison of public domain signals"),
+    "port": ("nmap-fundamentals.svg", "Open, closed and filtered service ports"),
+    "deep_scan": ("deep-scan.svg", "Combined DNS, TLS, web and archive checks"),
+}
 
 class User(UserMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -1457,7 +1473,7 @@ def dashboard():
     # Per-user memory: one greeting flag the templates can use. Greeting copy
     # stays short; the AI itself gets the full memory context on each request.
     _returning = bool(session.get("cyber_welcome_back"))
-    return render_template("dashboard.html", plans=PLANS, tool_names=TOOL_NAMES, pro_tools=PRO_TOOLS, plus_tools=PLUS_TOOLS, history=history, paystack_live_ready=paystack_live_ready(), tutor_pro=tutor_pro_active(current_user), tutor_remaining=tutor_remaining(current_user), tutor_limit=TUTOR_FREE_DAILY_LIMIT, tutor_pro_expires_at=getattr(current_user, "tutor_pro_expires_at", None), tutor_pro_status=tutor_pro_active(current_user), cyber_returning=_returning)
+    return render_template("dashboard.html", plans=PLANS, tool_names=TOOL_NAMES, tool_visuals=TOOL_VISUALS, pro_tools=PRO_TOOLS, plus_tools=PLUS_TOOLS, history=history, paystack_live_ready=paystack_live_ready(), tutor_pro=tutor_pro_active(current_user), tutor_remaining=tutor_remaining(current_user), tutor_limit=TUTOR_FREE_DAILY_LIMIT, tutor_pro_expires_at=getattr(current_user, "tutor_pro_expires_at", None), tutor_pro_status=tutor_pro_active(current_user), cyber_returning=_returning)
 
 # Academy lessons and their exercise questions now live in academy_questions.py
 # (add practitioner-level questions there; see the how-to at the top of that file).
@@ -1567,12 +1583,13 @@ def academy_quiz_generate():
         return jsonify(error="You've generated several quizzes recently. Please wait a few minutes."), 429
 
     prompt = (
-        "Create exactly 5 distinct multiple-choice assessment questions for a cybersecurity training lesson. "
-        "Use only the lesson facts below. Vary question styles: concept, scenario, output interpretation, "
-        "safe decision-making. Beginner-friendly but meaningful. Return ONLY valid JSON: "
+        "Create exactly 10 distinct multiple-choice assessment questions for this cybersecurity lesson. "
+        "Use only facts and concepts explicitly present in its learning outcomes and notes; do not introduce "
+        "topics from other lessons. Vary question styles with clear concept checks and short, realistic scenarios. "
+        "Keep each question direct, unambiguous and appropriate to the lesson level. Return ONLY valid JSON: "
         '{"questions":[{"question":"...","choices":["...","...","...","..."],"answer":0,"explain":"..."}]}. '
         "Each question must have exactly 4 choices, answer must be integer 0-3, explanations should teach. "
-        "Do not include unsafe real-world attack instructions. "
+        "Each explanation must justify the answer using the lesson notes. Do not include unsafe real-world attack instructions. "
         f"\nLESSON: {lesson.get('title')}\nDESCRIPTION: {lesson.get('desc')}\n"
         f"OBJECTIVES: {json.dumps(lesson.get('objectives', []))}\n"
         f"NOTES: {json.dumps(lesson.get('content', []))}\n"
@@ -1628,15 +1645,17 @@ def academy_quiz_generate():
                 and isinstance(answer, int) and answer in range(4)):
             valid.append({"question":question, "choices":[str(c)[:350] for c in choices],
                           "answer":answer, "explain":str(q.get("explain") or "")[:900]})
-    if len(valid) < 3:
+    if len(valid) < 10:
         # Offline fallback: rotate and shuffle the lesson's reviewed question bank.
         bank = list(lesson.get("questions") or [])
         if bank:
             shift = int(time.time() // 30) % max(1, len(bank))
             bank = bank[shift:] + bank[:shift]
             valid = [{"question":q["question"],"choices":list(q["choices"]),
-                      "answer":int(q["answer"]),"explain":q.get("explain","")} for q in bank[:5]]
+                      "answer":int(q["answer"]),"explain":q.get("explain","")} for q in bank[:10]]
             provider = "practice-bank"
+    else:
+        valid = valid[:10]
     if not valid:
         return jsonify(error="A quiz could not be prepared for this lesson. Please try again."), 503
 
@@ -2717,14 +2736,11 @@ def artificial_brain_teach():
 
 
 def _gemini_model():
-    # Valid stable Gemini names per Google docs 14 Nov 2026.
-    # gemini-3.5-flash is deprecated (auto-routed to gemini-3.6-flash),
-    # gemini-2.5-flash is deprecated (auto-routed to gemini-3.5-flash-lite),
-    # gemini-3.5-flash-lite is REAL stable, gemini-3.8-flash is REAL stable.
+    # Keep the application default aligned with .env.example and AI_SETUP.md.
     m = (os.getenv("GEMINI_MODEL", "") or "").strip()
     if m in ("gemini-3.5-flash", "gemini-2.5-flash", "gemini-3.7-flash"):
         m = ""
-    return m or "gemini-3.5-flash-lite"
+    return m or "gemini-3.8-flash"
 
 def _main_live_guard(q):
     """Return ('cyber'|'site'|'images'|'weather'|'news'|'live'|None) for main persona."""
@@ -2750,12 +2766,12 @@ _TIME_QUESTION_RE = re.compile(r"(what[\'\s]+(?:time|day|date)|whats[\'\s]+(?:th
 
 def _current_datetime_line():
     now = datetime.now(_LAGOS_TZ)
-    return "Today is " + now.strftime("%A, %B %d, %Y") + ", " + now.strftime("%-I:%M %p").lstrip("0") + " (Lagos time)"
+    return "Today is " + now.strftime("%A, %B %d, %Y") + ", " + now.strftime("%I:%M %p").lstrip("0") + " (Lagos time)"
 
 @app.route("/api/ai-assistant", methods=["POST"])
 @login_required
 def ai_assistant():
-    """Optional LLM assistant. Without a key it uses the curated built-in knowledge base (cyberlord_ai.py), which is not a live LLM. Provider chain: Gemini (gemini-3.5-flash-lite default, or valid GEMINI_MODEL) -> Groq (openai/gpt-oss-20b) -> built-in base. On any failure it silently falls back to the next provider, then to the built-in base, so the site stays fully functional without a key."""
+    """Optional LLM assistant. Without a key it uses the curated built-in knowledge base (cyberlord_ai.py), which is not a live LLM. Provider chain: Gemini (gemini-3.8-flash default, or valid GEMINI_MODEL) -> Groq (openai/gpt-oss-20b) -> built-in base. On any failure it silently falls back to the next provider, then to the built-in base, so the site stays fully functional without a key."""
     now = time.time()
     window = session.get("ai_rate_window", [])
     window = [stamp for stamp in window if now - stamp < 60]

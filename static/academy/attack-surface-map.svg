@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" role="img" aria-label="An authorised domain assessment maps discovered hosts and visible services">
+<rect width="640" height="300" rx="18" fill="#0b1220"/>
+<text x="320" y="38" fill="#f5f7fb" font-family="Arial,sans-serif" font-size="21" font-weight="bold" text-anchor="middle">Approved attack-surface map</text>
+<rect x="245" y="62" width="150" height="46" rx="12" fill="#14283a" stroke="#32d6a0" stroke-width="2"/>
+<text x="320" y="91" fill="#f5f7fb" font-family="Arial,sans-serif" font-size="14" font-weight="bold" text-anchor="middle">In-scope domain</text>
+<path d="M320 108v24M125 132h390M125 132v20M320 132v20M515 132v20" fill="none" stroke="#32d6a0" stroke-width="2"/>
+<g fill="#101a2e" stroke="#54718c" stroke-width="1.5">
+<rect x="48" y="152" width="154" height="70" rx="10"/><rect x="243" y="152" width="154" height="70" rx="10"/><rect x="438" y="152" width="154" height="70" rx="10"/>
+</g>
+<g fill="#dce8f4" font-family="Arial,sans-serif" font-size="13" text-anchor="middle">
+<text x="125" y="180">DNS + hostnames</text><text x="125" y="201" fill="#9fb0c8" font-size="11">public records</text>
+<text x="320" y="180">Web + TLS</text><text x="320" y="201" fill="#9fb0c8" font-size="11">visible configuration</text>
+<text x="515" y="180">Services</text><text x="515" y="201" fill="#9fb0c8" font-size="11">within agreed scope</text>
+</g>
+<text x="320" y="264" fill="#9fb0c8" font-family="Arial,sans-serif" font-size="13" text-anchor="middle">Map only assets you own or are explicitly authorised to assess.</text>
+</svg>

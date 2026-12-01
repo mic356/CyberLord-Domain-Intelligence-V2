@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" role="img" aria-label="Account exposure review leads to defensive recovery steps">
+<rect width="640" height="300" rx="18" fill="#0b1220"/>
+<text x="320" y="38" fill="#f5f7fb" font-family="Arial,sans-serif" font-size="21" font-weight="bold" text-anchor="middle">Account exposure response</text>
+<g font-family="Arial,sans-serif" text-anchor="middle">
+<rect x="34" y="94" width="160" height="86" rx="12" fill="#14283a" stroke="#54718c"/>
+<text x="114" y="128" fill="#f5f7fb" font-size="14" font-weight="bold">Exposure report</text><text x="114" y="153" fill="#9fb0c8" font-size="12">verify the source</text>
+<rect x="240" y="94" width="160" height="86" rx="12" fill="#14283a" stroke="#32d6a0"/>
+<text x="320" y="128" fill="#f5f7fb" font-size="14" font-weight="bold">Secure account</text><text x="320" y="153" fill="#9fb0c8" font-size="12">unique password + MFA</text>
+<rect x="446" y="94" width="160" height="86" rx="12" fill="#14283a" stroke="#54718c"/>
+<text x="526" y="128" fill="#f5f7fb" font-size="14" font-weight="bold">Review access</text><text x="526" y="153" fill="#9fb0c8" font-size="12">revoke unknown sessions</text>
+</g>
+<path d="M199 137h32m-8-7 8 7-8 7m179-7h32m-8-7 8 7-8 7" fill="none" stroke="#32d6a0" stroke-width="2"/>
+<text x="320" y="236" fill="#9fb0c8" font-family="Arial,sans-serif" font-size="13" text-anchor="middle">An exposure notice is a prompt to protect the account, not proof of current compromise.</text>
+</svg>

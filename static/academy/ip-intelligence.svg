@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" role="img" aria-label="A public IP address connected to network and registration information">
+<rect width="640" height="300" rx="18" fill="#0b1220"/>
+<text x="320" y="38" fill="#f5f7fb" font-family="Arial,sans-serif" font-size="21" font-weight="bold" text-anchor="middle">Public IP registration lookup</text>
+<circle cx="130" cy="150" r="52" fill="#14283a" stroke="#32d6a0" stroke-width="2"/>
+<text x="130" y="146" fill="#f5f7fb" font-family="Arial,sans-serif" font-size="14" font-weight="bold" text-anchor="middle">203.0.113.8</text>
+<text x="130" y="168" fill="#9fb0c8" font-family="Arial,sans-serif" font-size="11" text-anchor="middle">example address</text>
+<path d="M190 150h82M272 150l-10-7m10 7-10 7" fill="none" stroke="#32d6a0" stroke-width="2"/>
+<rect x="290" y="78" width="290" height="146" rx="12" fill="#101a2e" stroke="#54718c"/>
+<g fill="#dce8f4" font-family="Arial,sans-serif" font-size="14">
+<text x="316" y="111">Network range</text><text x="316" y="145">Registry / organisation</text><text x="316" y="179">Abuse contact, when published</text>
+</g>
+<text x="320" y="268" fill="#9fb0c8" font-family="Arial,sans-serif" font-size="13" text-anchor="middle">Registration data identifies allocation, not a person or device location.</text>
+</svg>

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Academy course platform tests. Run: python3 test_academy.py"""
 import os, re, sys
+from unittest import mock
 os.environ["DATABASE_URL"] = "sqlite:///" + os.path.abspath("test_academy.db")
 if os.path.exists("test_academy.db"):
     os.remove("test_academy.db")
@@ -51,6 +52,15 @@ dashboard_body = r.get_data(as_text=True)
 tool_cards = re.findall(r'<article class="tool-card[^"]*"[^>]*>', dashboard_body)
 visible_tool_cards = [tag for tag in tool_cards if " hidden" not in tag]
 check("dashboard shows four tools before expansion", r.status_code == 200 and len(visible_tool_cards) == 4)
+tool_images = re.findall(r'<img class="tool-photo" src="([^"]+)" alt="([^"]+)"', dashboard_body)
+check("every security tool has a descriptive tool-specific diagram",
+      len(tool_images) == len(appmod.TOOL_NAMES)
+      and set(appmod.TOOL_VISUALS) == set(appmod.TOOL_NAMES)
+      and all(description and os.path.isfile(
+          os.path.join(appmod.app.static_folder, "academy", os.path.basename(src))
+      ) for src, description in tool_images))
+check("Gemini defaults to the configured documented model",
+      appmod._gemini_model() == "gemini-3.8-flash")
 check("tool cards no longer repeat long usage guides", "How to use this tool" not in dashboard_body)
 r = c.get("/interaction-board")
 board_body = r.get_data(as_text=True)
@@ -60,6 +70,29 @@ check("board uses a collapsible composer and discussion feed",
 r = c.get("/academy")
 check("free /academy 200", r.status_code == 200, str(r.status_code))
 body = r.get_data(as_text=True)
+quiz_banks_valid = len(appmod.ACADEMY_LESSONS) == 35 and all(
+    len(lesson.get("questions") or []) == 10
+    and all(
+        isinstance(q.get("question"), str) and q["question"].strip()
+        and len(q.get("choices") or []) >= 3
+        and isinstance(q.get("answer"), int) and q["answer"] in range(len(q["choices"]))
+        and isinstance(q.get("explain"), str) and q["explain"].strip()
+        for q in lesson["questions"]
+    )
+    and len({q["question"].strip().casefold() for q in lesson["questions"]}) == 10
+    for lesson in appmod.ACADEMY_LESSONS
+)
+check("all lessons have ten distinct, answerable, explained questions", quiz_banks_valid)
+with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "", "GROQ_API_KEY": ""}):
+    generated_quiz = c.post(
+        "/api/academy/quiz/generate",
+        json={"lesson_slug": "what-is-cybersecurity"},
+    )
+generated_body = generated_quiz.get_json() or {}
+check("generated quiz uses ten questions from the requested lesson bank",
+      generated_quiz.status_code == 200 and generated_body.get("provider") == "practice-bank"
+      and len(generated_body.get("questions") or []) == 10
+      and all(set(q) == {"question", "choices"} for q in generated_body.get("questions", [])))
 check("academy shows all 6 course titles", all(t in body for t in [
     "Cybersecurity Foundations", "Web Application Security", "Network Security",
     "Email", "Digital Forensics", "Career Path"]))
@@ -89,6 +122,8 @@ for question_index, markup in radio_groups:
         name == "answer_" + question_index for name, _ in radios
     ) and [int(value) for _, value in radios] == list(range(len(radios)))
 check("quiz choices use one radio group per question", radio_groups_valid)
+check("lesson knowledge check contains ten questions",
+      lesson_body.count("class=\"quiz-question\" data-quiz-question=") == 10)
 r = c.get("/academy/xss-explained")
 check("free user PRO lesson blocked 403", r.status_code == 403, str(r.status_code))
 check("locked page offers upgrade", "View PRO plans" in r.get_data(as_text=True))

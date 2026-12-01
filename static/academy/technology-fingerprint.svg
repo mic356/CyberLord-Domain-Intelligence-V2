@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" role="img" aria-label="Public website responses provide clues about software technologies">
+<rect width="640" height="300" rx="18" fill="#0b1220"/>
+<text x="320" y="38" fill="#f5f7fb" font-family="Arial,sans-serif" font-size="21" font-weight="bold" text-anchor="middle">Visible technology clues</text>
+<rect x="50" y="72" width="205" height="158" rx="12" fill="#101a2e" stroke="#54718c"/>
+<text x="152" y="101" fill="#32d6a0" font-family="Arial,sans-serif" font-size="15" font-weight="bold" text-anchor="middle">Public response</text>
+<g fill="#dce8f4" font-family="Consolas,monospace" font-size="12">
+<text x="72" y="133">server: web-service</text><text x="72" y="158">powered-by: framework</text><text x="72" y="183">html: app assets</text>
+</g>
+<path d="M270 151h78" fill="none" stroke="#32d6a0" stroke-width="3"/><path d="m337 142 12 9-12 9" fill="none" stroke="#32d6a0" stroke-width="3"/>
+<rect x="365" y="72" width="225" height="158" rx="12" fill="#14283a" stroke="#32d6a0"/>
+<text x="477" y="101" fill="#f5f7fb" font-family="Arial,sans-serif" font-size="15" font-weight="bold" text-anchor="middle">Fingerprint estimate</text>
+<g fill="#9fb0c8" font-family="Arial,sans-serif" font-size="13" text-anchor="middle">
+<text x="477" y="136">server family</text><text x="477" y="164">framework clues</text><text x="477" y="192">confidence varies</text>
+</g>
+<text x="320" y="268" fill="#9fb0c8" font-family="Arial,sans-serif" font-size="13" text-anchor="middle">Public clues are estimates, not proof of exact versions or vulnerabilities.</text>
+</svg>

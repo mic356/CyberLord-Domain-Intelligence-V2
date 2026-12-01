@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" role="img" aria-label="Phone number parsing shows country code and numbering-plan details">
+<rect width="640" height="300" rx="18" fill="#0b1220"/>
+<text x="320" y="38" fill="#f5f7fb" font-family="Arial,sans-serif" font-size="21" font-weight="bold" text-anchor="middle">Phone number format check</text>
+<rect x="50" y="82" width="238" height="126" rx="16" fill="#101a2e" stroke="#54718c" stroke-width="2"/>
+<text x="169" y="126" fill="#9fb0c8" font-family="Arial,sans-serif" font-size="13" text-anchor="middle">International format</text>
+<text x="169" y="165" fill="#32d6a0" font-family="Arial,sans-serif" font-size="25" font-weight="bold" text-anchor="middle">+234 80X XXX XXXX</text>
+<path d="M302 145h58M360 145l-10-7m10 7-10 7" fill="none" stroke="#32d6a0" stroke-width="2"/>
+<rect x="378" y="82" width="212" height="126" rx="12" fill="#14283a" stroke="#32d6a0"/>
+<g fill="#dce8f4" font-family="Arial,sans-serif" font-size="14">
+<text x="402" y="119">Country code</text><text x="402" y="151">Numbering format</text><text x="402" y="183">Possible number type</text>
+</g>
+<text x="320" y="258" fill="#9fb0c8" font-family="Arial,sans-serif" font-size="13" text-anchor="middle">Format checks do not confirm ownership, identity or current reachability.</text>
+</svg>

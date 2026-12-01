@@ -89,8 +89,8 @@
   margin: 0 0 10px;
   border: 1px solid var(--line);
   border-radius: 10px;
-  object-fit: cover;
-  background: var(--surface-2);
+  object-fit: contain;
+  background: #0b1220;
 }
 
 .dashboard-tools .tool-card[hidden] {

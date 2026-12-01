@@ -1,6 +1,6 @@
 {% extends "base.html" %}{% block title %}Dashboard · CyberLord
 {% endblock %}{% block content %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/pages-dashboard.css') }}?v=20261203-tools-layout">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/pages-dashboard.css') }}?v=20261201-tool-visuals">
 <div class="dashboard-page">
 <div class="dashboard-heading">
   <div>
@@ -30,6 +30,8 @@
 {% for key,name in tool_names.items() %}
 {% set locked = (key in pro_tools and plans[current_user.plan].rank < 1) or (key in plus_tools and plans[current_user.plan].rank < 2) %}
 <article class="tool-card{% if loop.index > 4 %} tool-extra{% endif %}"{% if loop.index > 4 %} hidden{% endif %}>
+  {% set visual = tool_visuals[key] %}
+  <img class="tool-photo" src="{{ url_for('static', filename='academy/' + visual[0]) }}" alt="{{ visual[1] }}" loading="lazy" decoding="async">
   <div class="tool-top">
     <span class="tool-icon">{{ loop.index|string }}</span>
     {% if key in plus_tools and plans[current_user.plan].rank < 2 %}<span class="badge plus">PRO PLUS</span>

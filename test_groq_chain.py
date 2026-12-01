@@ -48,6 +48,8 @@ def ask():
     # main persona, general question (phishing in main is tutor-redirect)
     return c.post("/api/ai-assistant", json={"persona": "main", "messages": [{"role": "user", "content": "tell me about toyota corolla"}]})
 
+check("portable Lagos datetime formatting", "(Lagos time)" in appmod._current_datetime_line())
+
 # 1) no keys -> built-in KB answers
 os.environ.pop("GEMINI_API_KEY", None)
 os.environ.pop("GROQ_API_KEY", None)
@@ -99,6 +101,49 @@ with mock.patch.object(appmod.requests, "post", fake_post_ok):
     r = ask()
 body = r.get_json() or {}
 check("groq success: mode=groq", body.get("mode") == "groq" and body.get("model") in ("llama-3.3-70b-versatile", "openai/gpt-oss-20b"), str(body)[:160])
+
+# 4) Gemini is the primary provider and returns a model identified in the response.
+class FakeGeminiResp:
+    status_code = 200
+    def raise_for_status(self): pass
+    def json(self):
+        return {"candidates": [{"content": {"parts": [{"text": "Gemini says: use strong account security."}]}}]}
+
+os.environ["GEMINI_API_KEY"] = "fake-gemini-key"
+os.environ.pop("GROQ_API_KEY", None)
+seen_gemini = {}
+def fake_gemini_ok(url, **kw):
+    seen_gemini["url"] = url
+    seen_gemini["headers"] = kw.get("headers", {})
+    return FakeGeminiResp()
+with mock.patch.object(appmod.requests, "post", fake_gemini_ok):
+    r = ask()
+body = r.get_json() or {}
+check("Gemini success: mode=gemini", body.get("mode") == "gemini", str(body)[:160])
+check("Gemini request uses the configured key and default model",
+      seen_gemini.get("headers", {}).get("x-goog-api-key") == "fake-gemini-key"
+      and "/models/gemini-3.8-flash:generateContent" in seen_gemini.get("url", ""),
+      str(seen_gemini))
+
+# 5) A Gemini provider failure moves to the configured Groq backup.
+os.environ["GROQ_API_KEY"] = "fake-groq-key"
+seen_chain = []
+def fake_gemini_to_groq(url, **kw):
+    seen_chain.append(url)
+    if "generativelanguage.googleapis.com" in url:
+        raise appmod.requests.exceptions.ConnectionError("fake Gemini unavailable")
+    if "api.groq.com" in url:
+        return FakeResp()
+    raise AssertionError("Unexpected AI provider URL")
+with mock.patch.object(appmod.requests, "post", fake_gemini_to_groq):
+    r = ask()
+body = r.get_json() or {}
+check("Gemini failure: Groq fallback returns an answer",
+      body.get("mode") == "groq" and bool(body.get("reply")), str(body)[:160])
+check("Gemini failure: provider order is Gemini then Groq",
+      len(seen_chain) == 4
+      and all("generativelanguage.googleapis.com" in url for url in seen_chain[:3])
+      and "api.groq.com" in seen_chain[3], str(seen_chain))
 
 print("FAILURES:", fails or "none")
 sys.exit(1 if fails else 0)
