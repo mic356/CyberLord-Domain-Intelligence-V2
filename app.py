@@ -1,5 +1,6 @@
 import os, re, json, hmac, hashlib, secrets, socket, ssl, ipaddress, shutil, time, threading, base64, csv, wave
 from concurrent.futures import ThreadPoolExecutor
+import textwrap
 
 from decimal import Decimal, InvalidOperation
 from datetime import datetime, timedelta, timezone
@@ -18,7 +19,7 @@ from flask_login import LoginManager, UserMixin, login_user, login_required, log
 from werkzeug.security import generate_password_hash, check_password_hash
 from itsdangerous import URLSafeTimedSerializer, BadSignature, SignatureExpired
 from io import BytesIO
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageDraw, ImageFont, ImageOps, UnidentifiedImageError
 from html.parser import HTMLParser
 from difflib import SequenceMatcher
 from xml.sax.saxutils import escape
@@ -1628,13 +1629,15 @@ def academy_lesson(slug):
     if request.method == "POST":
         answers = {}
         for i, q in enumerate(questions):
-            raw = request.form.get("answer_%d" % i, "-1")
+            raw = request.form.get("answer_%d" % i)
             try:
                 selected = int(raw)
             except (TypeError, ValueError):
-                selected = -1
+                flash("Please answer every question before submitting the knowledge check.", "warning")
+                return redirect(url_for("academy_lesson", slug=slug) + "#quiz-card")
             if selected not in range(len(q.get("choices") or [])):
-                selected = -1
+                flash("One or more answers were invalid. Please review the knowledge check and try again.", "warning")
+                return redirect(url_for("academy_lesson", slug=slug) + "#quiz-card")
             answers[i] = selected
         correct_count = sum(1 for i, q in enumerate(questions) if answers.get(i) == q.get("answer"))
         total = len(questions) or 1
@@ -1788,13 +1791,25 @@ def academy_quiz_submit():
     course = get_course_for_lesson(quiz["slug"])
     if course and course_locked(course):
         return jsonify(error="Your course access has changed. Please refresh the page."), 403
-    submitted = body.get("answers") or []
+    submitted = body.get("answers")
     qs = quiz.get("questions") or []
+    if not isinstance(submitted, list) or len(submitted) != len(qs):
+        return jsonify(error="Please answer every question before submitting the quiz."), 400
+    normalized_answers = []
+    for selected, question in zip(submitted, qs):
+        if isinstance(selected, bool):
+            return jsonify(error="One or more quiz answers are invalid."), 400
+        try:
+            selected = int(selected)
+        except (TypeError, ValueError):
+            return jsonify(error="One or more quiz answers are invalid."), 400
+        if selected not in range(len(question.get("choices") or [])):
+            return jsonify(error="One or more quiz answers are invalid."), 400
+        normalized_answers.append(selected)
     correct = 0
     feedback = []
     for i, q in enumerate(qs):
-        try: selected = int(submitted[i])
-        except (TypeError, ValueError, IndexError): selected = -1
+        selected = normalized_answers[i]
         ok = selected == q["answer"]
         correct += int(ok)
         feedback.append({"correct":ok,"correct_choice":q["answer"],"correct_answer":q["choices"][q["answer"]],"explain":q.get("explain","")})
@@ -2900,10 +2915,16 @@ def ai_assistant():
     # cyber -> hard tutor-redirect, never search; site -> unchanged behaviour;
     # live -> Gemini google_search grounding.
     _live_guard = _main_live_guard(fallback_latest) if persona == "main" else None
-    _tutor_image_search = persona == "tutor" and _main_live_guard(fallback_latest) == "images"
+    _cyber_visual_request = _is_cybersecurity_visual_request(fallback_latest)
+    _tutor_cyber_visual = persona == "tutor" and _cyber_visual_request
+    _tutor_image_search = (persona == "tutor" and not _tutor_cyber_visual
+                           and _main_live_guard(fallback_latest) == "images")
     _tutor_web_search = persona == "tutor" and any(term in (fallback_latest or "").lower() for term in (
         "search the web", "search online", "find online", "latest", "current", "recent",
         "official documentation", "sources", "look up", "research online"))
+    if persona == "main" and _cyber_visual_request:
+        return jsonify(reply="Cybersecurity visuals are available in the Academy Tutor. Open the Tutor to create an offline learning visual.",
+                       mode="tutor-redirect", persona=persona, live_sources=[])
     if _tutor_image_search:
         try:
             from cyberlord_ai import fetch_images as _tutor_fetch_images
@@ -2936,6 +2957,15 @@ def ai_assistant():
         if not tutor_pro_active(current_user) and tutor_usage_today(current_user) >= TUTOR_FREE_DAILY_LIMIT:
             return jsonify(error="You have used your free tutor questions for today (%d). Upgrade to Tutor Pro for unlimited tutor questions." % TUTOR_FREE_DAILY_LIMIT, tutor_pro=False, tutor_remaining=0, upgrade_url=url_for("dashboard") + "#plans"), 429
         record_tutor_use(current_user)
+    if _tutor_cyber_visual:
+        image, note = _offline_cyber_visual(fallback_latest)
+        if not image:
+            return jsonify(error=note or "The offline cybersecurity visual could not be created."), 503
+        return jsonify(reply="Here is your cybersecurity learning visual, created locally without an internet request.",
+                       mode="offline-image", persona="tutor", image_generation="offline",
+                       image_generation_note=note, generated_images=[image], live_sources=[],
+                       tutor_pro=tutor_pro_active(current_user),
+                       tutor_remaining=tutor_remaining(current_user))
     lesson = None
     lesson_questions_block = ""
     if lesson_slug:
@@ -3192,6 +3222,7 @@ def ai_assistant():
                  "live_sources": _ls, "images": _images[:4]},
                 fallback_latest, (_prior_ai_answers + "\n\n" + reply).strip(),
                 next((m.get("images", []) for m in reversed(messages) if isinstance(m, dict) and m.get("role") == "user" and m.get("images")), None),
+                allow_cyber_images=persona == "tutor",
             )
             return jsonify(**_response_payload)
         except Exception as exc:
@@ -3212,6 +3243,7 @@ def ai_assistant():
                              "live_sources": ["Gemini response; search grounding unavailable"], "images": []},
                             fallback_latest, (_prior_ai_answers + "\n\n" + _reply).strip(),
                             next((m.get("images", []) for m in reversed(messages) if isinstance(m, dict) and m.get("role") == "user" and m.get("images")), None),
+                            allow_cyber_images=persona == "tutor",
                         )
                         return jsonify(**_retry_payload)
                 except Exception:
@@ -3288,6 +3320,7 @@ def ai_assistant():
                  "live_sources": "Groq response; verify important security findings against primary sources"},
                 fallback_latest, (_prior_ai_answers + "\n\n" + reply).strip(),
                 next((m.get("images", []) for m in reversed(messages) if isinstance(m, dict) and m.get("role") == "user" and m.get("images")), None),
+                allow_cyber_images=persona == "tutor",
             )
             return jsonify(**_groq_payload)
         except Exception as exc:
@@ -3323,6 +3356,7 @@ def ai_assistant():
              "live_sources": _fb_sources, "images": _fb_images},
             fallback_latest, (_prior_ai_answers + "\n\n" + reply).strip(),
             next((m.get("images", []) for m in reversed(messages) if isinstance(m, dict) and m.get("role") == "user" and m.get("images")), None),
+            allow_cyber_images=persona == "tutor",
         )
         return jsonify(**_fallback_payload)
     except Exception:
@@ -3447,11 +3481,21 @@ _MESSAGING_HISTORY_LOCK = threading.Lock()
 @app.route("/api/tutor-image", methods=["POST"])
 @login_required
 def ai_image_generate():
-    """Shared authenticated image generation/editing endpoint for Dashboard and Tutor."""
+    """Generate general images anywhere and cybersecurity visuals in Tutor only."""
     body = request.get_json(silent=True) or {}
     prompt = str(body.get("prompt") or "").strip()
     if not prompt or len(prompt) > 1800:
         return jsonify(error="Enter an image description (up to 1,800 characters)."), 400
+    tutor_endpoint = request.path.endswith("/tutor-image")
+    cyber_visual = _is_cybersecurity_visual_request(prompt, image_context=True)
+    if cyber_visual and not tutor_endpoint:
+        return jsonify(error="Cybersecurity visuals are available only in the Tutor and Academy Tutor."), 403
+    if rate_limited(key="imagegen:" + str(current_user.id), limit=8, window=60):
+        return jsonify(error="Image generation is limited to 8 requests per minute. Please wait and try again."), 429
+    if cyber_visual and tutor_endpoint:
+        if not tutor_pro_active(current_user) and tutor_usage_today(current_user) >= TUTOR_FREE_DAILY_LIMIT:
+            return jsonify(error="You have used your free tutor questions for today. Upgrade to Tutor Pro to continue."), 429
+        record_tutor_use(current_user)
     images = []
     for image in (body.get("images") or [])[:4]:
         if not isinstance(image, dict):
@@ -3466,10 +3510,16 @@ def ai_image_generate():
                 images.append(prepared)
         except Exception:
             continue
-    generated, note = _generate_image_result(prompt, images)
+    if cyber_visual:
+        image, note = _offline_cyber_visual(prompt)
+        generated = [image] if image else []
+    else:
+        generated, note = _generate_image_result(prompt, images)
     if not generated:
         return jsonify(error=note or "Image generation is temporarily unavailable."), 502
-    return jsonify(ok=True, text=note, images=generated)
+    return jsonify(ok=True, text=note, images=generated,
+                   tutor_pro=tutor_pro_active(current_user) if cyber_visual else None,
+                   tutor_remaining=tutor_remaining(current_user) if cyber_visual else None)
 
 
 def _messaging_state(channel, external_id):
@@ -3757,6 +3807,120 @@ def _image_generation_intent(user_text):
     )
     return any(re.search(pattern, text, re.I | re.S) for pattern in patterns)
 
+_CYBER_VISUAL_TERMS = re.compile(
+    r"\b(cyber[\s-]?security|infosec|phishing|malware|ransomware|spyware|trojan|"
+    r"botnet|ddos|denial of service|firewall|intrusion detection|security operations|"
+    r"soc|penetration test(?:ing)?|ethical hacking|network security|computer network|"
+    r"network architecture|endpoint security|application security|web security|"
+    r"vulnerabilit(?:y|ies)|cve|cryptograph(?:y|ic)|encryption|authentication|"
+    r"multi.?factor|mfa|password security|incident response|digital forensics|"
+    r"data breach|security analyst|security awareness|zero.?day|antivirus|vpn|"
+    r"tls|dnssec|nmap|wireshark|port scan|exploit|hacker)\b",
+    re.I,
+)
+
+
+def _is_cybersecurity_visual_request(user_text, image_context=False):
+    text = str(user_text or "")
+    asks_for_visual = image_context or text.strip().lower().startswith("/image ") or _image_generation_intent(text) or bool(re.search(
+        r"\b(image|picture|photo|diagram|illustration|infographic|visual|poster|artwork|logo|chart|draw|sketch|render)\b",
+        text, re.I,
+    ))
+    return asks_for_visual and bool(_CYBER_VISUAL_TERMS.search(text))
+
+
+def _offline_cyber_visual(prompt):
+    """Create a photo-backed cybersecurity learning visual without network access."""
+    text = str(prompt or "")[:500]
+    low = text.lower()
+    photo_key, topic = "domain", "CYBERSECURITY CONCEPT"
+    scenes = (
+        (("phishing", "email", "spoof"), "email_review", "EMAIL AWARENESS"),
+        (("port scan", "nmap", "tcp", "port inventory"), "port", "NETWORK SERVICES"),
+        (("network", "firewall", "dns", "router", "vpn"), "dns", "NETWORK SECURITY"),
+        (("cve", "vulnerability", "patch"), "cve", "VULNERABILITY AWARENESS"),
+        (("breach", "incident", "malware", "ransomware"), "breach", "INCIDENT RESPONSE"),
+        (("soc", "monitoring", "threat"), "attack_surface", "SECURITY MONITORING"),
+        (("application", "web security", "code"), "technology", "APPLICATION SECURITY"),
+        (("password", "authentication", "mfa", "encryption", "cryptography"), "domain", "ACCESS AND DATA PROTECTION"),
+    )
+    for terms, key, label in scenes:
+        if any(term in low for term in terms):
+            photo_key, topic = key, label
+            break
+
+    photo_path = os.path.join(
+        app.static_folder, "security-tools", TOOL_PHOTOS[photo_key][0]
+    )
+    try:
+        with Image.open(photo_path) as source:
+            background = ImageOps.fit(source.convert("RGB"), (1280, 720), method=Image.LANCZOS)
+    except (OSError, UnidentifiedImageError) as exc:
+        app.logger.error("Bundled image for offline cyber visual is unavailable: %s", str(exc)[:160])
+        return None, "The bundled offline visual assets are unavailable."
+
+    clean_title = re.sub(
+        r"\b(please|can you|could you|generate|create|draw|make|design|show me|"
+        r"give me|picture|image|photo|diagram|illustration|infographic|visual|"
+        r"about|of|for|a|an|the|cybersecurity|cyber security)\b",
+        " ", text, flags=re.I,
+    )
+    clean_title = re.sub(r"[^A-Za-z0-9 ,.'-]", " ", clean_title)
+    clean_title = re.sub(r"\s+", " ", clean_title).strip(" .,-")
+    title = "\n".join(textwrap.wrap(clean_title.upper(), width=30)[:2]) or topic
+
+    overlay = Image.new("RGBA", background.size, (0, 0, 0, 0))
+    panel = ImageDraw.Draw(overlay)
+    panel.rounded_rectangle(
+        (42, 42, 782, 678), radius=28,
+        fill=(7, 18, 31, 224), outline=(79, 205, 177, 235), width=3,
+    )
+    panel.rounded_rectangle((76, 80, 440, 126), radius=20, fill=(19, 127, 105, 245))
+    panel.line((855, 205, 1055, 360, 855, 515), fill=(99, 224, 193, 230), width=5)
+    for x, y, label in ((855, 205, "NOTICE"), (1055, 360, "VERIFY"), (855, 515, "PROTECT")):
+        panel.ellipse((x - 70, y - 70, x + 70, y + 70),
+                      fill=(7, 24, 39, 232), outline=(99, 224, 193, 255), width=4)
+    visual = Image.alpha_composite(background.convert("RGBA"), overlay).convert("RGB")
+
+    font_candidates = (
+        ("arialbd.ttf", "DejaVuSans-Bold.ttf") if os.name == "nt"
+        else ("DejaVuSans-Bold.ttf", "arialbd.ttf")
+    )
+    body_candidates = (
+        ("arial.ttf", "DejaVuSans.ttf") if os.name == "nt"
+        else ("DejaVuSans.ttf", "arial.ttf")
+    )
+
+    def load_font(candidates, size):
+        for candidate in candidates:
+            try:
+                return ImageFont.truetype(candidate, size)
+            except OSError:
+                continue
+        return ImageFont.load_default()
+
+    draw = ImageDraw.Draw(visual)
+    draw.text((94, 94), "OFFLINE LEARNING VISUAL", font=load_font(body_candidates, 20), fill="white")
+    node_font = load_font(body_candidates, 15)
+    for x, y, label in ((855, 205, "NOTICE"), (1055, 360, "VERIFY"), (855, 515, "PROTECT")):
+        bounds = draw.textbbox((0, 0), label, font=node_font)
+        draw.text((x - (bounds[2] - bounds[0]) / 2, y - (bounds[3] - bounds[1]) / 2),
+                  label, font=node_font, fill=(240, 249, 246))
+    draw.multiline_text((82, 190), title, font=load_font(font_candidates, 42),
+                        fill=(246, 250, 252), spacing=10)
+    draw.text((84, 480), topic, font=load_font(font_candidates, 20), fill=(112, 231, 195))
+    draw.text((84, 560), "NOTICE  /  VERIFY  /  PROTECT",
+              font=load_font(body_candidates, 21), fill=(232, 241, 247))
+    draw.text((84, 620), "Illustration only - no live target data",
+              font=load_font(body_candidates, 16), fill=(188, 204, 216))
+    output = BytesIO()
+    visual.save(output, format="JPEG", quality=88, optimize=True)
+    encoded = base64.b64encode(output.getvalue()).decode("ascii")
+    return {"mime_type": "image/jpeg", "data": encoded}, (
+        "Created offline from bundled photography and a local educational layout. "
+        "This is illustrative, not a live system diagram."
+    )
+
 
 def _requested_image_count(user_text):
     """Allow batches, but cap each message to protect provider quota and latency."""
@@ -3769,12 +3933,17 @@ def _requested_image_count(user_text):
     return 1
 
 
-def _generate_images_from_answer(user_text, assistant_reply, reference_images=None):
+def _generate_images_from_answer(user_text, assistant_reply, reference_images=None,
+                                 allow_cyber_images=False):
     """Create requested visuals using both the user's request and the actual AI answer."""
     if not _image_generation_intent(user_text):
         return [], None
-    if not os.getenv("GEMINI_API_KEY", "").strip():
-        return [], "Image generation is not configured yet. Add GEMINI_API_KEY in Render Environment."
+    cyber_visual = _is_cybersecurity_visual_request(user_text)
+    if cyber_visual:
+        if not allow_cyber_images:
+            return [], "Cybersecurity visuals are available only in the Tutor and Academy Tutor."
+        image, note = _offline_cyber_visual(user_text)
+        return ([image] if image else []), note
     # The model answer is included as source material, so requests such as
     # 'turn your explanation into a diagram' are grounded in what Gemini said.
     prompt = (
@@ -3929,9 +4098,12 @@ def _generate_video_from_answer(user_text, assistant_reply, reference_images=Non
         return None, "CyberLord could not start the Agnes video job. Please try again shortly."
 
 
-def _with_generated_images(response_payload, user_text, assistant_reply, reference_images=None):
+def _with_generated_images(response_payload, user_text, assistant_reply, reference_images=None,
+                           allow_cyber_images=False):
     """Attach images, downloadable files and optional videos to the normal AI answer."""
-    generated, note = _generate_images_from_answer(user_text, assistant_reply, reference_images)
+    generated, note = _generate_images_from_answer(
+        user_text, assistant_reply, reference_images, allow_cyber_images=allow_cyber_images
+    )
     if generated:
         response_payload["generated_images"] = generated[:4]
         response_payload["image_generation"] = "complete"
@@ -4075,6 +4247,25 @@ def _process_messaging_event(channel, external_id, event_id, text_in="", images=
             return {"duplicate": True, "text": None, "images": [], "generated": False}
 
     if generation_prompt:
+        if rate_limited(key="messaging-image:" + channel + ":" + str(external_id), limit=8, window=60):
+            return {"duplicate": False, "text": "Image generation is limited to 8 requests per minute. Please wait and try again.", "images": [], "generated": False}
+        cyber_visual = _is_cybersecurity_visual_request(generation_prompt, image_context=True)
+        if cyber_visual:
+            row, _history = _messaging_state(channel, external_id)
+            linked = _messaging_account(channel, external_id)
+            if (row.persona or "main") != "tutor":
+                return {"duplicate": False, "text": "Cybersecurity visuals are available only in the Tutor and Academy Tutor. Switch this chat to Tutor first.", "images": [], "generated": False}
+            if not linked:
+                return {"duplicate": False, "text": "Link your CyberLord account before using Tutor cybersecurity visuals.", "images": [], "generated": False}
+            linked_user = db.session.get(User, linked.user_id)
+            if not linked_user:
+                return {"duplicate": False, "text": "The linked CyberLord account could not be found. Relink the account and try again.", "images": [], "generated": False}
+            if not tutor_pro_active(linked_user) and tutor_usage_today(linked_user) >= TUTOR_FREE_DAILY_LIMIT:
+                return {"duplicate": False, "text": "You have used your free tutor questions for today. Upgrade to Tutor Pro to continue.", "images": [], "generated": False}
+            record_tutor_use(linked_user)
+            image, note = _offline_cyber_visual(generation_prompt)
+            return {"duplicate": False, "text": note or "Your offline cybersecurity visual is ready.",
+                    "images": [image] if image else [], "generated": bool(image)}
         generated, note = [], None
         for index in range(_requested_image_count(clean)):
             batch, current_note = _generate_image_result(

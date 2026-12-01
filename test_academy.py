@@ -49,6 +49,9 @@ plus = make_user("plus@test.local", "pro_plus")
 login("free@test.local")
 r = c.get("/dashboard")
 dashboard_body = r.get_data(as_text=True)
+with c.session_transaction() as browser_session:
+    csrf_token = browser_session.get("_csrf_token", "")
+api_headers = {"X-CSRF-Token": csrf_token}
 tool_cards = re.findall(r'<article class="tool-card[^"]*"[^>]*>', dashboard_body)
 visible_tool_cards = [tag for tag in tool_cards if " hidden" not in tag]
 check("dashboard shows four tools before expansion", r.status_code == 200 and len(visible_tool_cards) == 4)
@@ -92,12 +95,19 @@ with mock.patch.dict(os.environ, {"GEMINI_API_KEY": "", "GROQ_API_KEY": ""}):
     generated_quiz = c.post(
         "/api/academy/quiz/generate",
         json={"lesson_slug": "what-is-cybersecurity"},
+        headers=api_headers,
     )
 generated_body = generated_quiz.get_json() or {}
 check("generated quiz uses ten questions from the requested lesson bank",
       generated_quiz.status_code == 200 and generated_body.get("provider") == "practice-bank"
       and len(generated_body.get("questions") or []) == 10
       and all(set(q) == {"question", "choices"} for q in generated_body.get("questions", [])))
+incomplete_generated_quiz = c.post(
+    "/api/academy/quiz/submit",
+    json={"quiz_id": generated_body.get("quiz_id"), "answers": []},
+    headers=api_headers,
+)
+check("generated quiz API rejects incomplete submissions", incomplete_generated_quiz.status_code == 400)
 check("academy shows all 6 course titles", all(t in body for t in [
     "Cybersecurity Foundations", "Web Application Security", "Network Security",
     "Email", "Digital Forensics", "Career Path"]))
@@ -113,6 +123,10 @@ lesson_body = r.get_data(as_text=True)
 check("lesson has image", "academy/nmap-fundamentals.svg" in lesson_body)
 check("lesson has objectives", "Learning outcomes" in lesson_body)
 check("lesson has tutor panel", "Lesson tutor" in lesson_body)
+check("quiz board includes question navigation and accessible answer groups",
+      'class="quiz-question-map"' in lesson_body
+      and 'class="quiz-answer-group"' in lesson_body
+      and not re.search(r'<input[^>]*type="radio"[^>]*required', lesson_body))
 radio_groups = re.findall(
     r'<div class="quiz-question" data-quiz-question="(\d+)"[^>]*>(.*?)</div>',
     lesson_body,
@@ -129,6 +143,43 @@ for question_index, markup in radio_groups:
 check("quiz choices use one radio group per question", radio_groups_valid)
 check("lesson knowledge check contains ten questions",
       lesson_body.count("class=\"quiz-question\" data-quiz-question=") == 10)
+with mock.patch.object(appmod, "_generate_image_result",
+                       return_value=([{"mime_type": "image/png", "data": "aW1hZ2U="}], "provider")):
+    general_image = c.post("/api/ai-image", json={"prompt": "Create an image of a red fox"},
+                           headers=api_headers)
+check("general image generation remains available in Dashboard AI",
+      general_image.status_code == 200 and len((general_image.get_json() or {}).get("images") or []) == 1)
+blocked_cyber_image = c.post("/api/ai-image",
+                             json={"prompt": "Create a phishing awareness diagram"},
+                             headers=api_headers)
+check("general image endpoint rejects cybersecurity visuals", blocked_cyber_image.status_code == 403)
+tutor_image = c.post("/api/tutor-image",
+                     json={"prompt": "Create a phishing awareness diagram"},
+                     headers=api_headers)
+tutor_image_body = tutor_image.get_json() or {}
+check("Tutor image endpoint creates cybersecurity visuals offline",
+      tutor_image.status_code == 200
+      and bool((tutor_image_body.get("images") or [{}])[0].get("data"))
+      and "Created offline" in tutor_image_body.get("text", ""))
+main_cyber_visual = c.post(
+    "/api/ai-assistant",
+    json={"persona": "main", "messages": [{"role": "user", "content": "Create a phishing awareness diagram"}]},
+    headers=api_headers,
+)
+check("main assistant routes cybersecurity visuals to Tutor",
+      main_cyber_visual.status_code == 200
+      and (main_cyber_visual.get_json() or {}).get("mode") == "tutor-redirect")
+tutor_cyber_visual = c.post(
+    "/api/ai-assistant",
+    json={"persona": "tutor", "messages": [{"role": "user", "content": "Create a phishing awareness diagram"}]},
+    headers=api_headers,
+)
+tutor_cyber_body = tutor_cyber_visual.get_json() or {}
+check("Tutor chat creates cybersecurity visuals offline",
+      tutor_cyber_visual.status_code == 200
+      and tutor_cyber_body.get("image_generation") == "offline"
+      and isinstance(tutor_cyber_body.get("tutor_remaining"), int)
+      and bool((tutor_cyber_body.get("generated_images") or [{}])[0].get("data")))
 r = c.get("/academy/xss-explained")
 check("free user PRO lesson blocked 403", r.status_code == 403, str(r.status_code))
 check("locked page offers upgrade", "View PRO plans" in r.get_data(as_text=True))
@@ -155,6 +206,11 @@ check("PRO PLUS career lesson 200", r.status_code == 200, str(r.status_code))
 # submit a quiz end-to-end for progress
 lesson = next(l for l in appmod.ACADEMY_LESSONS if l["slug"] == "what-is-cybersecurity")
 data = {"answer_%d" % i: str(q["answer"]) for i, q in enumerate(lesson["questions"])}
+incomplete = c.post("/academy/what-is-cybersecurity",
+                    data={"answer_0": str(lesson["questions"][0]["answer"])},
+                    follow_redirects=False)
+check("static lesson quiz refuses incomplete submissions",
+      incomplete.status_code == 302 and incomplete.headers.get("Location", "").endswith("#quiz-card"))
 r = c.post("/academy/what-is-cybersecurity", data=data)
 check("quiz submit 200", r.status_code == 200, str(r.status_code))
 with appmod.app.app_context():

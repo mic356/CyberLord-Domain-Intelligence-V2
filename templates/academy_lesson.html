@@ -1,12 +1,12 @@
 {% extends "base.html" %}
 {% block title %}{{ lesson.title }} · CyberLord Academy{% endblock %}
 {% block page_styles %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/academy-workspace.css') }}?v=20261203-academy-professional">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/academy-workspace.css') }}?v=academy-quiz-board-v2">
 {% endblock %}
 {% block content %}
 <div class="academy-lesson-page">
   <header class="lesson-intro">
-    <a class="back-link" href="{{ url_for('academy') }}">← Back to Academy</a>
+    <a class="back-link" href="{{ url_for('academy') }}">Back to Academy</a>
     <div class="eyebrow">{{ course.title if course else 'Academy' }}</div>
     <h1>{{ lesson.title }}</h1>
     <p>{{ lesson.desc }}</p>
@@ -77,24 +77,36 @@
 
   <section class="quiz-card lesson-quiz" id="quiz-card" aria-labelledby="quiz-heading">
     <div class="eyebrow">KNOWLEDGE CHECK</div>
-    <h2 id="quiz-heading">Knowledge check</h2>
-    <p class="muted">{{ questions|length }} questions. Choose an answer for each; your best score is saved when you submit.</p>
+    <h2 id="quiz-heading">Check your understanding</h2>
+    <p class="muted">Answer each lesson-focused question. Your best score is saved when you submit.</p>
     <div class="quiz-stepper" data-quiz-stepper>
       <div class="quiz-progress-track" role="progressbar" aria-label="Knowledge check progress" aria-valuemin="1" aria-valuemax="{{ questions|length }}" aria-valuenow="1"><span data-quiz-progress></span></div>
       <p class="quiz-status" data-quiz-status>Question 1 of {{ questions|length }} · 0 answered</p>
     </div>
-    <form method="post" data-quiz-form>
+    <nav class="quiz-question-map" aria-label="Knowledge check questions">
+      {% for question in questions %}
+      <button class="quiz-nav-item" type="button" data-quiz-jump="{{ loop.index0 }}" aria-label="Go to question {{ loop.index }}"{% if loop.first %} aria-current="step"{% endif %}>
+        <span class="quiz-nav-number">{{ "%02d"|format(loop.index) }}</span>
+        <span class="quiz-nav-label">Question {{ loop.index }}<small data-quiz-answer-state>Not answered</small></span>
+      </button>
+      {% endfor %}
+    </nav>
+    <form method="post" data-quiz-form novalidate>
       {% for question in questions %}
       {% set question_index = loop.index0 %}
       <div class="quiz-question" data-quiz-question="{{ question_index }}" {% if question_index > 0 %}hidden{% endif %}>
         <h3>Question {{ loop.index }}</h3>
         <p class="quiz-question-prompt">{{ question.question }}</p>
+        <fieldset class="quiz-answer-group">
+          <legend class="sr-only">Choose one answer</legend>
         {% for choice in question.choices %}
-        <label class="quiz-choice"><input type="radio" name="answer_{{ question_index }}" value="{{ loop.index0 }}" required><span>{{ choice }}</span></label>
+        <label class="quiz-choice"><input type="radio" name="answer_{{ question_index }}" value="{{ loop.index0 }}"{% if result and result.answers.get(question_index) == loop.index0 %} checked{% endif %}><span>{{ choice }}</span></label>
         {% endfor %}
+        </fieldset>
         {% if result %}
         <div class="quiz-result {{ 'correct' if result.answers.get(loop.index0) == question.answer else 'incorrect' }}">
           <strong>{{ 'Correct' if result.answers.get(loop.index0) == question.answer else 'Review this answer' }}</strong>
+          {% if result.answers.get(question_index) != question.answer %}<p class="quiz-correct-answer">Correct answer: <strong>{{ question.choices[question.answer] }}</strong></p>{% endif %}
           <div class="quiz-why"><span class="quiz-why-label">Explanation</span><p>{{ question.explain }}</p></div>
         </div>
         {% endif %}

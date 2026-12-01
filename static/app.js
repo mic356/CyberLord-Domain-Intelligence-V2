@@ -260,13 +260,15 @@ document.querySelectorAll(".tool-card").forEach(card=>{
 // Academy exercise: show one question at a time while preserving all answers for submit.
 (function(){
   document.querySelectorAll("[data-quiz-form]").forEach(form=>{
+    const card=form.closest(".lesson-quiz")||form.parentElement;
     const questions=[...form.querySelectorAll("[data-quiz-question]")];
-    const progressTrack=form.querySelector(".quiz-progress-track");
-    const progressFill=form.querySelector("[data-quiz-progress]");
+    const navigation=card.querySelectorAll("[data-quiz-jump]");
+    const progressTrack=card.querySelector(".quiz-progress-track");
+    const progressFill=card.querySelector("[data-quiz-progress]");
     const prev=form.querySelector("[data-quiz-prev]");
     const next=form.querySelector("[data-quiz-next]");
     const submit=form.querySelector("[data-quiz-submit]");
-    const status=document.querySelector("[data-quiz-status]");
+    const status=card.querySelector("[data-quiz-status]");
     if(!questions.length) return;
     let index=0;
     function isAnswered(i){
@@ -280,12 +282,38 @@ document.querySelectorAll(".tool-card").forEach(card=>{
       prev.disabled=index===0;
       next.hidden=index===questions.length-1;
       submit.hidden=index!==questions.length-1;
+      navigation.forEach((button,i)=>{
+        const answered=isAnswered(i);
+        const state=button.querySelector("[data-quiz-answer-state]");
+        if(answered)button.classList.add("is-answered");
+        else button.classList.remove("is-answered");
+        if(state)state.textContent=answered?"Answered":"Not answered";
+        if(i===index)button.setAttribute("aria-current","step");
+        else button.removeAttribute("aria-current");
+      });
       if(status) status.textContent="Question "+(index+1)+" of "+questions.length+" · "+answered+" answered";
     }
-    function go(i){ index=Math.max(0,Math.min(questions.length-1,i)); render(); }
+    function go(i,focusQuestion){
+      index=Math.max(0,Math.min(questions.length-1,i));
+      render();
+      if(focusQuestion){
+        const heading=questions[index].querySelector("h3");
+        if(heading){heading.tabIndex=-1;heading.focus();}
+      }
+    }
     prev.addEventListener("click",()=>go(index-1));
     next.addEventListener("click",()=>go(index+1));
+    navigation.forEach(button=>button.addEventListener("click",()=>{
+      go(Number(button.dataset.quizJump),true);
+    }));
     form.addEventListener("change",render);
+    form.addEventListener("submit",event=>{
+      const unanswered=questions.findIndex((question,i)=>!isAnswered(i));
+      if(unanswered<0)return;
+      event.preventDefault();
+      go(unanswered,true);
+      if(status)status.textContent="Question "+(unanswered+1)+" of "+questions.length+" needs an answer before you submit.";
+    });
     render();
   });
 })();

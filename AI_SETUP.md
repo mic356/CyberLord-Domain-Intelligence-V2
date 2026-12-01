@@ -102,9 +102,9 @@ and an explicit image-grounding instruction that tells the model to describe onl
 visible evidence, identify uncertainty, and never invent unreadable text. Image bytes are processed for the request
 and are not written into the messaging conversation-history table.
 
-Image generation and reference-image editing use Gemini's image model:
+General image generation and reference-image editing try Gemini first:
 - `GEMINI_IMAGE_MODEL` (default: `gemini-3.1-flash-image`)
-- `GEMINI_API_KEY` (required)
+- `GEMINI_API_KEY` (optional when Cloudflare Workers AI is configured)
 
 Users request images and edits naturally in the normal chat input; there is no
 separate Generate/Edit button. Generated images are returned to the chat as image
@@ -124,18 +124,21 @@ vision-capable AI endpoint. A message beginning with `/image`, `generate an
 image of`, or `create an image of` requests image generation; an attached image
 can be included as a reference for editing. Generated pictures are sent back
 using Telegram `sendPhoto` or WhatsApp Cloud API media upload/send.
+Cybersecurity visuals are handled locally only when the linked chat is in Tutor
+mode; otherwise the request is refused. General image generation uses the
+configured Gemini or Cloudflare provider.
 
 Image understanding requires `GEMINI_API_KEY` with access to the configured
 vision model. Set `GEMINI_VISION_MODEL` to another vision-capable Gemini model if
-needed. Image generation can use Gemini first and Cloudflare Workers AI as a
-fallback. No provider key is exposed to browser JavaScript.
+needed. General image generation can use Gemini first and Cloudflare Workers AI
+as a fallback. No provider key is exposed to browser JavaScript.
 
 
 ## Natural image creation from AI answers (latest update)
 
-The Dashboard AI, full-page Tutor, lesson Tutor, WhatsApp and Telegram no longer require a separate Create/Edit button. Users can ask naturally for an image, diagram, infographic or visual in the same message box. The assistant answers first, then the image-generation step uses the actual AI answer as source material for the requested visual. Requests for multiple images/variations are supported up to four images per message to control provider quota. A picture attachment is still analysed normally; it is used as an edit reference only when the user explicitly asks to change or transform it.
+The Dashboard AI, full-page Tutor, lesson Tutor, WhatsApp and Telegram support natural-language requests for general images, diagrams and infographics in the normal message box. For these requests, the assistant's answer can be used as source material for image generation. General images use Gemini first and Cloudflare Workers AI as a fallback; configure at least one provider. A picture attachment is still analysed normally and is used as an edit reference only when the user explicitly asks to change or transform it.
 
-Examples: “Explain the TCP handshake with a diagram”, “Turn your explanation into an infographic”, “Create four different logo concepts based on your answer”. Image generation still requires `GEMINI_API_KEY` and an enabled Gemini image model.
+Cybersecurity-specific visuals are restricted to the Tutor and Academy Tutor. They are created locally from bundled human photography and an educational layout, so this feature works without internet access or image-provider credentials. These visuals are illustrative learning posters, not photorealistic text-to-image output and not live diagrams of a real target. General images require a configured Gemini or Cloudflare image provider. Direct image-generation requests are rate limited.
 
 
 ## Smart media creation: images, videos and files
@@ -143,7 +146,8 @@ Examples: “Explain the TCP handshake with a diagram”, “Turn your explanati
 CyberLord now routes ordinary natural-language requests through the same AI answer and then creates the requested media from that answer:
 
 - **Find images:** the assistant searches Wikipedia/Wikimedia thumbnails first and broadens to Openverse results when needed. The result cards link to the source; availability and reuse rights depend on each source's license.
-- **Create/edit images:** Gemini image generation is used for original images and edits. Requests for multiple variations are supported, with a per-message cap of four images.
+- **Create/edit general images:** Gemini image generation is tried first, with Cloudflare Workers AI as a fallback. Requests for multiple variations are supported, with a per-message cap of four images.
+- **Create cybersecurity learning visuals:** available only in the Tutor and Academy Tutor; uses bundled assets locally and makes no network request.
 - **Create files:** the assistant can make downloadable PDF, Word (`.docx`), Excel (`.xlsx`), PowerPoint (`.pptx`), CSV, Markdown and text files from its answer.
 - **Create videos:** short video generation uses Gemini Omni on Google Cloud Vertex AI. This is optional and requires a Google Cloud project with the Vertex AI API enabled, billing enabled, and a service account granted the **Vertex AI User** role.
 
