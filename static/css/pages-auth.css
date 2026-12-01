@@ -1,0 +1,132 @@
+.login-page {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(ellipse at 15% 10%, #10304a 0, transparent 40%),
+    radial-gradient(ellipse at 90% 90%, #102c32 0, transparent 38%),
+    #07111d;
+  color: #e9f2fa;
+  font-family: var(--cl-font-sans);
+  display: grid;
+  place-items: center;
+  padding: 22px;
+}
+
+.login-page .card {
+  width: min(100%, 460px);
+  background: #0c1a29;
+  border: 1px solid #24435a;
+  border-radius: 22px;
+  padding: 36px;
+  box-shadow: 0 24px 90px rgba(0, 0, 0, 0.5);
+}
+
+.login-page .brand {
+  font: 700 22px "Space Grotesk", var(--cl-font-sans);
+  letter-spacing: 1px;
+}
+
+.login-page .brand span {
+  color: #55ded7;
+}
+
+.login-page .sub {
+  color: #8fa6b9;
+  font-size: 13px;
+  letter-spacing: 2px;
+  margin: 5px 0 35px;
+}
+
+.login-page .eyebrow {
+  color: #54dcd5;
+  font-size: 11px;
+  letter-spacing: 2px;
+  font-weight: 800;
+}
+
+.login-page h1 {
+  font: 700 29px "Space Grotesk", var(--cl-font-sans);
+  margin: 10px 0;
+}
+
+.login-page p,
+.login-page .foot {
+  color: #9cb0c1;
+  line-height: 1.6;
+  font-size: 14px;
+}
+
+.login-page .tabs {
+  display: flex;
+  gap: 8px;
+  margin: 25px 0 18px;
+}
+
+.login-page .tabs button {
+  flex: 1;
+  background: #112538;
+  border: 1px solid #29475e;
+  color: #a9bdcc;
+  padding: 12px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+
+.login-page .tabs button.active {
+  background: #123b43;
+  border-color: #36b9b2;
+  color: #fff;
+}
+
+.login-page label {
+  display: block;
+  color: #b6c7d4;
+  font-size: 12px;
+  margin: 15px 0 7px;
+}
+
+.login-page input {
+  width: 100%;
+  padding: 14px;
+  background: #071522;
+  border: 1px solid #29465b;
+  border-radius: 9px;
+  color: #fff;
+  outline: none;
+}
+
+.login-page input:focus {
+  border-color: #49d3cb;
+}
+
+.login-page .submit {
+  width: 100%;
+  margin-top: 22px;
+  padding: 14px;
+  border: 0;
+  border-radius: 9px;
+  background: linear-gradient(110deg, #1b9f9a, #4778dc);
+  color: #fff;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.login-page .message {
+  min-height: 24px;
+  color: #72ddd5;
+  font-size: 13px;
+  margin-top: 14px;
+}
+
+.login-page .foot {
+  font-size: 11px;
+  color: #668094;
+  margin-top: 25px;
+  text-align: center;
+}
+
+@media (max-width: 480px) {
+  .login-page .card {
+    padding: 25px;
+  }
+}

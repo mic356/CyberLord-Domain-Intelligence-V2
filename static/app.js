@@ -1,3 +1,22 @@
+// Automatically attach the signed-session CSRF token to browser API calls.
+(function(){
+  if(!window.fetch || window.__cyberlordFetchPatched) return;
+  const nativeFetch=window.fetch.bind(window);
+  window.__cyberlordFetchPatched=true;
+  window.fetch=(url,options)=>{
+    options=options||{};
+    const method=String(options.method||"GET").toUpperCase();
+    if(["POST","PUT","PATCH","DELETE"].includes(method)){
+      const meta=document.querySelector('meta[name="csrf-token"]');
+      const token=meta?meta.content:"";
+      const headers=new Headers(options.headers||{});
+      if(token) headers.set("X-CSRF-Token",token);
+      options.headers=headers;
+    }
+    return nativeFetch(url,options);
+  };
+})();
+
 async function cyberLordPrepareImage(file){
   if(!/^image\/(png|jpeg|webp)$/.test(file.type)||file.size>25*1024*1024)throw new Error("Use JPG, PNG or WEBP images up to 25 MB each.");
   let bitmap;try{bitmap=await createImageBitmap(file);}catch(e){throw new Error("This image could not be opened. Try JPG, PNG or WEBP.");}

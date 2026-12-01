@@ -1,0 +1,101 @@
+.academy-page {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 28px 18px 60px;
+}
+
+.page-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.page-head h1 {
+  font-size: 34px;
+  margin: 8px 0;
+}
+
+.page-head p {
+  max-width: 760px;
+  line-height: 1.6;
+  color: var(--text-soft, #66718c);
+}
+
+.head-actions,
+.code-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.code-card,
+.info-card {
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--line, #e3e8f5);
+  border-radius: var(--cl-radius-md);
+  padding: 18px;
+  box-shadow: var(--shadow-soft, 0 12px 35px rgba(41, 54, 91, 0.06));
+}
+
+.code-card label {
+  display: block;
+  margin-bottom: 10px;
+  font-weight: 800;
+}
+
+.code-card textarea {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 300px;
+  resize: vertical;
+  background: var(--input-bg, #ffffff);
+  color: var(--text, #17213b);
+  border: 1px solid var(--line, #d9dfed);
+  border-radius: 10px;
+  padding: 14px;
+  font-family: var(--cl-font-mono);
+  line-height: 1.55;
+}
+
+.output-card {
+  margin-top: 16px;
+}
+
+.output-card pre {
+  background: var(--result-bg, #f1f4fb);
+  color: var(--result-text, #354463);
+  border: 1px solid var(--line, #e3e8f5);
+  border-radius: 10px;
+  padding: 14px;
+  min-height: 120px;
+  white-space: pre-wrap;
+  overflow: auto;
+}
+
+.upsell {
+  margin-bottom: 18px;
+}
+
+.lab-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 18px;
+}
+
+.info-card p,
+.info-card li,
+.muted {
+  color: var(--text-soft, #66718c);
+  line-height: 1.6;
+}
+
+@media (max-width: 760px) {
+  .lab-grid {
+    grid-template-columns: 1fr;
+  }
+}

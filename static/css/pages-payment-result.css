@@ -1,0 +1,29 @@
+.result-page {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+}
+
+.result-card {
+  width: min(520px, 100%);
+  text-align: center;
+  background: var(--surface, #ffffff);
+  border: 1px solid var(--line, #e3e8f5);
+  border-radius: var(--cl-radius-lg);
+  padding: 36px;
+  box-shadow: var(--shadow-soft, 0 12px 35px rgba(41, 54, 91, 0.06));
+}
+
+.result-mark {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 18px;
+  border-radius: 50%;
+  background: var(--success-bg, #ecfdf5);
+  color: var(--success-text, #047857);
+  font-size: 28px;
+  font-weight: 900;
+}

@@ -1,4 +1,4 @@
-import os, re, json, hmac, hashlib, secrets, socket, ssl, ipaddress, subprocess, shutil, time, threading, base64, csv, wave
+import os, re, json, hmac, hashlib, secrets, socket, ssl, ipaddress, shutil, time, threading, base64, csv, wave
 
 from decimal import Decimal, InvalidOperation
 from datetime import datetime, timedelta, timezone
@@ -29,7 +29,15 @@ from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Preformatte
 from academy_questions import ACADEMY_LESSONS, ACADEMY_COURSES, get_course_for_lesson, course_lessons
 
 app = Flask(__name__)
-app.config["SECRET_KEY"] = os.getenv("SECRET_KEY", "CHANGE-ME-TO-A-LONG-RANDOM-SECRET")
+_configured_secret = os.getenv("SECRET_KEY", "").strip()
+if not _configured_secret:
+    if os.getenv("RENDER") or os.getenv("RENDER_EXTERNAL_HOSTNAME"):
+        raise RuntimeError("SECRET_KEY must be set in production")
+    # Local/test processes get an ephemeral key instead of the former
+    # publicly known fallback. This prevents sessions surviving a restart
+    # but also prevents session forgery with a repository-known value.
+    _configured_secret = secrets.token_hex(32)
+app.config["SECRET_KEY"] = _configured_secret
 # Large media bypasses Flask request-body limits through direct multipart object-storage uploads.
 # Ordinary chat/image endpoints retain a conservative request cap.
 app.config["MAX_CONTENT_LENGTH"] = int(os.getenv("CYBERLORD_WEB_REQUEST_MAX_BYTES", str(30 * 1024 * 1024)))
@@ -272,6 +280,72 @@ def add_security_headers(response):
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
     response.headers["Cross-Origin-Opener-Policy"] = "same-origin"
+    return response
+
+
+def csrf_token():
+    token = session.get("_csrf_token")
+    if not token:
+        token = secrets.token_urlsafe(32)
+        session["_csrf_token"] = token
+    return token
+
+
+app.jinja_env.globals["csrf_token"] = csrf_token
+
+
+@app.before_request
+def enforce_csrf():
+    csrf_token()
+    csrf_enabled = (
+        os.getenv("CYBERLORD_CSRF_ENABLED", "").lower() in ("1", "true", "yes")
+        or bool(os.getenv("RENDER") or os.getenv("RENDER_EXTERNAL_HOSTNAME"))
+    )
+    if not csrf_enabled:
+        return None
+    if request.method not in ("POST", "PUT", "PATCH", "DELETE"):
+        return None
+
+    if request.path in (
+        "/payment/webhook",
+        "/webhooks/telegram",
+        "/webhooks/whatsapp",
+        "/api/channel/message",
+    ):
+        return None
+
+    supplied = (
+        request.headers.get("X-CSRF-Token")
+        or request.headers.get("X-CSRFToken")
+        or request.form.get("_csrf_token")
+    )
+    if not supplied or not hmac.compare_digest(supplied, session["_csrf_token"]):
+        return jsonify(error="Invalid or missing CSRF token."), 403
+    return None
+
+
+@app.after_request
+def inject_csrf_fields(response):
+    if request.method in ("GET", "HEAD") and response.content_type and "text/html" in response.content_type:
+        data = response.get_data(as_text=True)
+        if data:
+            token = csrf_token()
+            data = re.sub(
+                r"<form\b([^>]*)>",
+                lambda match: (
+                    "<form" + match.group(1) + ">"
+                    if re.search(r"\bmethod=[\"'](?!post)[^\"']*[\"']", match.group(0), re.I)
+                    else "<form" + match.group(1) + '><input type="hidden" name="_csrf_token" value="' + escape(token) + '">'
+                ),
+                data,
+                flags=re.I,
+            )
+            data = data.replace(
+                "<head>",
+                '<head><meta name="csrf-token" content="' + escape(token) + '">',
+                1,
+            )
+            response.set_data(data)
     return response
 
 
@@ -1470,7 +1544,7 @@ def academy_quiz_generate():
     provider = "practice-bank"
 
     api_key = os.getenv("GEMINI_API_KEY", "").strip()
-    model = (os.getenv("GEMINI_VISION_MODEL", "gemini-3.8-flash").strip() if _has_vision_input else _gemini_model())
+    model = _gemini_model()
     if api_key:
         try:
             resp = requests.post(
@@ -4305,16 +4379,9 @@ def run_advanced_intelligence(tool):
 #   network, no real filesystem. Every command is parsed and answered from a
 #   fixed in-memory practice-lab model. Unknown / hostile input is rejected.
 #   The only "targets" are the built-in lab hosts; any other host is refused.
-# * Code Lab: small Python snippets only, run in a separate child process
-#   with a hard timeout, CPU/RLIMIT, no network (socket blocked), and the
-#   working directory is an empty temp dir that is deleted afterwards.
-#   Forbidden modules / attributes are blocked before execution by an AST
-#   check, and the child also installs a blocked-import guard.
+# * Code Lab: Python runs only in the visitor's browser through Pyodide.
+#   The server does not execute, persist or receive submitted snippets.
 # ---------------------------------------------------------------------------
-import ast as _ast
-import resource as _resource
-import sys as _sys
-import tempfile as _tempfile
 
 # NOTE: The Academy Training Terminal is now a REAL in-browser terminal.
 # Its command execution happens entirely in the visitor's browser (xterm.js
@@ -4330,117 +4397,6 @@ def academy_terminal():
     return render_template("terminal.html", tutor_pro=tutor_pro_active(current_user))
 
 
-# --- Code Lab: sandboxed Python snippets (Tutor Pro) ---
-
-CODE_LAB_MAX_CHARS = 4000
-CODE_LAB_TIMEOUT = 5
-_CODE_FORBIDDEN_MODULES = {
-    "os", "sys", "subprocess", "socket", "ctypes", "importlib", "pathlib",
-    "shutil", "pty", "multiprocessing", "threading", "requests", "urllib",
-    "http", "ftplib", "telnetlib", "webbrowser", "runpy", "inspect",
-    "builtins", "pkgutil", "code", "codeop",
-}
-_CODE_FORBIDDEN_ATTRS = {
-    "system", "popen", "exec", "eval", "open", "compile", "__import__",
-    "fork", "spawn", "execv", "execve", "kill", "remove", "unlink", "rmdir",
-    "mkdir", "makedirs", "rename", "chmod", "chown", "symlink", "link",
-    "socket", "connect", "urlopen", "request", "getattr",
-}
-
-
-def _code_lab_check(source):
-    """AST screen. Returns (ok, reason)."""
-    if len(source) > CODE_LAB_MAX_CHARS:
-        return False, "Code too long (max %d characters)." % CODE_LAB_MAX_CHARS
-    try:
-        tree = _ast.parse(source)
-    except SyntaxError as e:
-        return False, "Syntax error: %s" % e
-    for node in _ast.walk(tree):
-        if isinstance(node, _ast.Import):
-            for a in node.names:
-                root = a.name.split(".")[0]
-                if root in _CODE_FORBIDDEN_MODULES:
-                    return False, "Import of '%s' is not allowed in the Code Lab." % root
-        elif isinstance(node, _ast.ImportFrom):
-            root = (node.module or "").split(".")[0]
-            if root in _CODE_FORBIDDEN_MODULES:
-                return False, "Import of '%s' is not allowed in the Code Lab." % root
-        elif isinstance(node, _ast.Attribute):
-            if node.attr in _CODE_FORBIDDEN_ATTRS or node.attr.startswith("__"):
-                return False, "Use of '%s' is not allowed in the Code Lab." % node.attr
-        elif isinstance(node, _ast.Name):
-            if node.id in _CODE_FORBIDDEN_ATTRS or node.id in ("__import__", "eval", "exec", "open", "compile"):
-                return False, "Use of '%s' is not allowed in the Code Lab." % node.id
-        elif isinstance(node, _ast.Constant) and isinstance(node.value, str):
-            low = node.value.lower()
-            if "os.system" in low or "subprocess" in low or "__import__" in low:
-                return False, "That pattern is not allowed in the Code Lab."
-    return True, ""
-
-
-_CHILD = (
-    "import builtins, sys, os, resource\n"
-    "resource.setrlimit(resource.RLIMIT_CPU, (5, 5))\n"
-    "resource.setrlimit(resource.RLIMIT_AS, (256 * 1024 * 1024, 256 * 1024 * 1024))\n"
-    "resource.setrlimit(resource.RLIMIT_FSIZE, (0, 0))\n"
-    "resource.setrlimit(resource.RLIMIT_NOFILE, (32, 32))\n"
-    "try:\n"
-    "    import socket\n"
-    "    socket.socket = None\n"
-    "    socket.create_connection = None\n"
-    "except Exception:\n"
-    "    pass\n"
-    "_blocked = {'os', 'sys', 'subprocess', 'socket', 'ctypes', 'importlib', 'pathlib', 'shutil', 'requests', 'urllib', 'http', 'multiprocessing', 'pty'}\n"
-    "_real_import = builtins.__import__\n"
-    "_real_open = builtins.open\n"
-    "_real_compile = builtins.compile\n"
-    "_real_print = builtins.print\n"
-    "def _guard(name, *a, **k):\n"
-    "    root = name.split('.')[0] if name else ''\n"
-    "    if root in _blocked:\n"
-    "        raise ImportError('blocked in Code Lab sandbox: ' + root)\n"
-    "    return _real_import(name, *a, **k)\n"
-    "os.chdir(os.environ.get('CODE_LAB_CWD', '.'))\n"
-    "with _real_open('snippet.py', 'r') as _f:\n"
-    "    _src = _f.read()\n"
-    "_b = dict(vars(builtins))\n"
-    "_b['__import__'] = _guard\n"
-    "_b['open'] = None\n"
-    "_b['eval'] = None\n"
-    "_b['exec'] = None\n"
-    "_b['compile'] = None\n"
-    "_b['print'] = _real_print\n"
-    "try:\n"
-    "    _code = _real_compile(_src, 'snippet.py', 'exec')\n"
-    "    exec(_code, {'__builtins__': _b, '__name__': '__main__'})\n"
-    "except Exception as _e:\n"
-    "    _real_print('Error: %s: %s' % (type(_e).__name__, _e))\n"
-)
-
-
-def run_sandboxed_code(source):
-    """Run a snippet in a child process. Returns (stdout, stderr, timed_out)."""
-    ok, reason = _code_lab_check(source)
-    if not ok:
-        return "", reason, False
-    with _tempfile.TemporaryDirectory(prefix="codelab-") as td:
-        with open(os.path.join(td, "snippet.py"), "w") as f:
-            f.write(source)
-        env = {"PATH": "/usr/bin:/bin", "CODE_LAB_CWD": td, "PYTHONNOUSERSITE": "1"}
-        try:
-            proc = subprocess.run(
-                [_sys.executable, "-I", "-c", _CHILD],
-                cwd=td, env=env, capture_output=True, text=True,
-                timeout=CODE_LAB_TIMEOUT,
-            )
-            out = (proc.stdout or "")[:4000]
-            err = (proc.stderr or "")[:2000]
-            return out, err, False
-        except subprocess.TimeoutExpired:
-            return "Timed out after %d seconds. The Code Lab sandbox stopped your code." % CODE_LAB_TIMEOUT, "", True
-
-
 @app.route("/code-lab")
 @login_required
 def code_lab():
@@ -4450,16 +4406,10 @@ def code_lab():
 @app.route("/api/code-lab/run", methods=["POST"])
 @login_required
 def code_lab_run():
-    if not tutor_pro_active(current_user):
-        return jsonify(ok=False, error="Code Lab is a Tutor Pro feature. Upgrade to Tutor Pro for unlimited tutor questions, voice, and Code Lab access.", tutor_pro=False, upgrade_url=url_for("dashboard") + "#plans"), 403
-    if rate_limited(key="codelab:" + client_ip() + ":" + str(current_user.id), limit=20, window=60):
-        return jsonify(ok=False, error="Too many Code Lab runs. Wait a moment and try again."), 429
-    body = request.get_json(silent=True) or {}
-    source = str(body.get("code") or "")
-    if not source.strip():
-        return jsonify(ok=False, error="Paste some Python code first."), 400
-    out, err, timed_out = run_sandboxed_code(source)
-    return jsonify(ok=True, output=out, stderr=err, timed_out=timed_out)
+    return jsonify(
+        ok=False,
+        error="Server-side Code Lab execution is disabled. Python now runs only in your browser.",
+    ), 410
 
 
 @app.route("/super-mode")
