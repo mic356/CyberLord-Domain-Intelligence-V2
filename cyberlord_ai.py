@@ -928,6 +928,11 @@ def answer(query, history=None, persona="main", lesson=None):
         if persona == "tutor":
             return "Ask me anything about cybersecurity or your CyberLord tools and I'll walk you through it."
         return "Hey, I am Cyber! Chat with me about anything, or ask me about the CyberLord website and I'll walk you through it."
+    if persona == "main":
+        from site_features import answer_site_feature_question
+        site_answer = answer_site_feature_question(q)
+        if site_answer:
+            return site_answer
     _TUTOR_GREETINGS = {"hi", "hello", "hey", "good morning", "good evening", "how are you", "what's up",
                         "thanks", "thank you", "bye", "goodbye", "ok", "okay", "yes", "no", "test", "help"}
     if low in _SMALL_TALK and (persona == "main" or low in _TUTOR_GREETINGS):
@@ -939,8 +944,6 @@ def answer(query, history=None, persona="main", lesson=None):
         return _SMALL_TALK[low]
     if persona == "main" and _looks_like_time_question(low):
         return _time_answer()
-    if persona == "main" and _wants_images(low):
-        return _live_images(q)
     if persona == "main" and _wants_weather(low):
         return _live_weather(q)
     if persona == "main" and _wants_news(low):

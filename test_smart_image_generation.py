@@ -10,12 +10,13 @@ from PIL import Image
 
 def test_natural_image_requests_are_detected():
     assert cyberlord._image_generation_intent("Create an image of a futuristic city")
-    assert cyberlord._image_generation_intent("Explain TCP handshake with a diagram")
+    assert not cyberlord._image_generation_intent("Explain TCP handshake with a diagram")
     assert cyberlord._image_generation_intent("Turn your answer into an infographic")
     assert cyberlord._image_generation_intent("Edit this photo to use a dark background")
-    assert cyberlord._image_generation_intent("I want a picture of a futuristic city")
+    assert not cyberlord._image_generation_intent("I want a picture of a futuristic city")
     assert not cyberlord._image_generation_intent("Show me pictures of Lagos")
     assert not cyberlord._image_generation_intent("Explain TCP handshake step by step")
+    assert not cyberlord._image_generation_intent("Analyse this attached image")
 
 
 def test_image_batch_count_is_bounded():

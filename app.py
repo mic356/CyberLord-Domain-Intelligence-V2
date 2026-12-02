@@ -300,11 +300,7 @@ app.jinja_env.globals["csrf_token"] = csrf_token
 @app.before_request
 def enforce_csrf():
     csrf_token()
-    csrf_enabled = (
-        os.getenv("CYBERLORD_CSRF_ENABLED", "").lower() in ("1", "true", "yes")
-        or bool(os.getenv("RENDER") or os.getenv("RENDER_EXTERNAL_HOSTNAME"))
-    )
-    if not csrf_enabled:
+    if os.getenv("CYBERLORD_CSRF_ENABLED", "true").lower() in ("0", "false", "no"):
         return None
     if request.method not in ("POST", "PUT", "PATCH", "DELETE"):
         return None
@@ -322,14 +318,15 @@ def enforce_csrf():
         or request.headers.get("X-CSRFToken")
         or request.form.get("_csrf_token")
     )
-    if not supplied or not hmac.compare_digest(supplied, session["_csrf_token"]):
+    expected = session.get("_csrf_token", "")
+    if not supplied or not expected or not hmac.compare_digest(supplied, expected):
         return jsonify(error="Invalid or missing CSRF token."), 403
     return None
 
 
 @app.after_request
 def inject_csrf_fields(response):
-    if request.method in ("GET", "HEAD") and response.content_type and "text/html" in response.content_type:
+    if request.method in ("GET", "HEAD") and response.mimetype == "text/html":
         data = response.get_data(as_text=True)
         if data:
             token = csrf_token()
@@ -2993,6 +2990,11 @@ def ai_assistant():
     persona = str(body.get("persona") or body.get("mode") or "").strip().lower()
     if persona not in ("tutor", "main"):
         persona = "tutor" if lesson_slug else "main"
+    if persona == "main":
+        from site_features import answer_site_feature_question
+        site_answer = answer_site_feature_question(fallback_latest)
+        if site_answer:
+            return jsonify(reply=site_answer, mode="site-guide", persona=persona, live_sources=[])
     # Live info guardrail (main persona only, Gemini grounding only).
     # cyber -> hard tutor-redirect, never search; site -> unchanged behaviour;
     # live -> Gemini google_search grounding.
@@ -3617,8 +3619,10 @@ def ai_image_generate():
     prompt = str(body.get("prompt") or "").strip()
     if not prompt or len(prompt) > 1800:
         return jsonify(error="Enter an image description (up to 1,800 characters)."), 400
+    if not _image_generation_intent(prompt):
+        return jsonify(error="Image creation starts only when you explicitly ask to create, generate, draw, design, or edit an image."), 400
     tutor_endpoint = request.path.endswith("/tutor-image")
-    cyber_visual = _is_cybersecurity_visual_request(prompt, image_context=True)
+    cyber_visual = _is_cybersecurity_visual_request(prompt)
     if cyber_visual and not tutor_endpoint:
         return jsonify(error="Cybersecurity visuals are available only in the Tutor and Academy Tutor."), 403
     if rate_limited(key="imagegen:" + str(current_user.id), limit=8, window=60):
@@ -3929,12 +3933,10 @@ def _image_generation_intent(user_text):
     patterns = (
         r"\b(generate|create|draw|make|design|produce|render|illustrate|visuali[sz]e)\b.{0,90}\b(image|picture|photo|illustration|logo|poster|artwork|diagram|infographic|chart|visual)\b",
         r"\b(turn|convert|transform)\b.{0,90}\b(into|to)\b.{0,30}\b(image|picture|diagram|infographic|visual)\b",
-        r"\b(show|explain|teach)\b.{0,90}\b(with|as|using)\b.{0,30}\b(diagram|illustration|infographic|picture|visual)\b",
         r"\b(make|create|generate|draw)\b.{0,50}\b(from|based on)\b.{0,50}\b(answer|explanation|above|this)\b",
         r"\b(make|create|generate|draw)\b.{0,50}\b(this|that|your answer|your explanation)\b.{0,50}\b(image|picture|visual|diagram)\b",
         r"\b(edit|modify|change|transform|redesign)\b.{0,80}\b(this|the|attached|uploaded)?\s*(image|picture|photo)\b",
-        r"\b(i want|i need)\b.{0,70}\b(image|picture|illustration|logo|poster|diagram|infographic|visual)\b",
-        r"\b(show me|can you show|could you show)\b.{0,60}\b(diagram|infographic|visualization|visual)\b",
+        r"\b(i want|i need)\b.{0,70}\b(a|an|the)?\s*(new|original|generated|created|custom)\s+\b(image|picture|illustration|logo|poster|diagram|infographic|visual)\b",
     )
     return any(re.search(pattern, text, re.I | re.S) for pattern in patterns)
 
@@ -3953,10 +3955,7 @@ _CYBER_VISUAL_TERMS = re.compile(
 
 def _is_cybersecurity_visual_request(user_text, image_context=False):
     text = str(user_text or "")
-    asks_for_visual = image_context or text.strip().lower().startswith("/image ") or _image_generation_intent(text) or bool(re.search(
-        r"\b(image|picture|photo|diagram|illustration|infographic|visual|poster|artwork|logo|chart|draw|sketch|render)\b",
-        text, re.I,
-    ))
+    asks_for_visual = text.strip().lower().startswith("/image ") or _image_generation_intent(text)
     return asks_for_visual and bool(_CYBER_VISUAL_TERMS.search(text))
 
 
@@ -4732,10 +4731,16 @@ def monitoring():
 def verify_monitored_domain(item_id):
     item = MonitoredDomain.query.filter_by(id=item_id, user_id=current_user.id).first_or_404()
     try:
-        answers = dns.resolver.resolve("_cyberlord-verification." + item.domain, "TXT", lifetime=5)
-        found = any(item.verification_token in "".join(
-            part.decode() if isinstance(part, bytes) else str(part) for part in answer.strings
-        ) for answer in answers)
+        record_name = "_cyberlord-verification." + item.domain
+        answers = dns.resolver.resolve(record_name, "TXT", lifetime=5)
+        found = any(
+            hmac.compare_digest(record_value, item.verification_token)
+            for answer in answers
+            for record_value in ("".join(
+                part.decode("utf-8") if isinstance(part, bytes) else str(part)
+                for part in answer.strings
+            ).strip(),)
+        )
         if not found:
             flash("Verification TXT record was not found. Check the record name and value, then retry.", "warning")
         else:
