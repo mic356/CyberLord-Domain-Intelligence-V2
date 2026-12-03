@@ -6,40 +6,28 @@
 </script>
 {% endblock %}
 {% block description %}Check your website's public security settings, review email exposure and get clear next steps with CyberLord.{% endblock %}
+{% block page_styles %}
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="{{ url_for('static',filename='css/landing-refresh.css') }}?v=20261203-landing">
+{% endblock %}
 {% block content %}
-<section class="landing-hero" data-reveal>
+<section class="cl-hero mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-24" data-reveal>
   <div class="hero-copy">
     <div class="eyebrow">WEBSITE SECURITY &amp; DOMAIN INTELLIGENCE</div>
-    <h1>Understand your website's security, <span>without the guesswork.</span></h1>
-    <p class="hero-lede">Review public security signals, understand what they mean and find practical next steps. Start with a free account and check only assets you own or are authorised to assess.</p>
-    <form class="hero-check" id="hero-domain-check" action="{{ url_for('public_domain_check') }}" method="get">
-      <label for="hero-domain">Check a domain you own</label>
-      <div class="hero-check-row"><input id="hero-domain" name="domain" type="text" inputmode="url" placeholder="mybusiness.com.ng" autocomplete="url" required><button class="btn primary hero-cta" type="submit">Run Free Check</button></div>
-      <button class="sample-link" type="button" data-sample-domain="example.org">Try sample: example.org</button>
-      <p class="hero-check-note">A quick public check—no account required. Full reports and saved history are available after sign-in.</p>
-      <div class="hero-check-result" id="hero-check-result" role="status" aria-live="polite" hidden></div>
-    </form>
-    <div class="actions"><a class="btn ghost hero-secondary" href="{{ url_for('register') }}">Create a free account</a><a class="text-link" href="{{ url_for('pricing') }}">View plans</a></div>
+    <h1>Analyze your website's security—<span>then learn how to fix it.</span></h1>
+    <p class="hero-lede">Clear evidence, practical guidance and a place to build real security skills. Check only assets you own or are authorised to assess.</p>
+    <div class="cl-scan-entry"><div class="cl-scan-entry-label"><span class="cl-live-dot"></span> DOMAIN SECURITY CHECK</div><div class="cl-scan-entry-row"><div class="cl-domain-placeholder"><span aria-hidden="true">⌕</span> Start with a domain you own</div><a class="btn primary hero-cta" href="{{ url_for('register') }}">Analyze website <span aria-hidden="true">→</span></a></div><p>Free account required · Authorised security checks only · <a href="{{ url_for('pricing') }}">View plans</a></p></div>
     <div class="hero-proof">
       <span>Evidence-led checks</span>
       <span>Plain-language guidance</span>
       <span>Built for authorised security work</span>
     </div>
   </div>
-  <div class="hero-visual" aria-label="Illustrative preview of a domain security assessment">
-    <div class="parallax-glow" data-parallax="30" aria-hidden="true"></div>
-    <div class="parallax-ring" data-parallax="48" aria-hidden="true"></div>
-    <article class="security-preview" data-parallax="22">
-      <div class="preview-top"><span>ILLUSTRATIVE PREVIEW</span><span class="preview-status"><i aria-hidden="true"></i> SAMPLE ONLY</span></div>
-      <div class="preview-domain">example.org</div>
-      <p class="preview-caption">Example domain assessment</p>
-      <div class="preview-divider"></div>
-      <div class="preview-check"><span>DNS resolution</span><b>Available</b></div>
-      <div class="preview-check"><span>TLS certificate</span><b>Detected</b></div>
-      <div class="preview-check"><span>HTTP headers</span><b>Review</b></div>
-      <p class="preview-footnote">An example of the checks available in CyberLord. Not a live scan.</p>
-    </article>
-    <p class="founder-note">Built in Owerri by Team Cyber.</p>
+  <article class="cl-score-card" aria-label="Illustrative security score and AI Tutor tip">
+    <div class="cl-score-heading"><div><span class="cl-card-label">SECURITY SCORE</span><b>Sample assessment</b></div><span class="cl-sample-tag">EXAMPLE</span></div>
+    <div class="cl-score-main"><div class="cl-gauge"><div><strong>82</strong><span>/100</span></div></div><div class="cl-score-status"><span class="cl-live-dot"></span> Good security posture<p>3 signals to review</p></div></div>
+    <div class="cl-score-divider"></div><div class="cl-tutor-tip"><span class="cl-tutor-mark">✦</span><div><span class="cl-card-label">AI TUTOR · PLAIN ENGLISH</span><p>HTTPS protects information moving between your site and its visitors. Next, review your security headers to add extra safeguards.</p><a href="{{ url_for('register') }}">Explore the Tutor <span aria-hidden="true">→</span></a></div></div>
+    <p class="cl-preview-note">Illustrative preview — not a live scan.</p>
   </div>
 </section>
 
@@ -94,9 +82,22 @@
     <p>CyberLord is designed to make security information easier to review, whether you are just getting started or managing an authorised assessment.</p>
   </div>
   <div class="workflow-steps">
-    <div><b>01</b><section><h3>Choose a check</h3><p>Select a module that matches your domain or security question.</p></section></div>
-    <div><b>02</b><section><h3>Review the evidence</h3><p>See the available information, its limitations and relevant signals.</p></section></div>
-    <div><b>03</b><section><h3>Decide what to do next</h3><p>Use the guidance to verify findings and plan an appropriate response.</p></section></div>
+    <div><b>01</b><section><h3>Analyze</h3><p>Check the public signals on your domain.</p></section></div>
+    <div><b>02</b><section><h3>Learn</h3><p>Understand the evidence in plain English.</p></section></div>
+    <div><b>03</b><section><h3>Practice</h3><p>Build skills with guided security labs.</p></section></div>
+    <div><b>04</b><section><h3>Secure</h3><p>Apply fixes and strengthen your website.</p></section></div>
+  </div>
+</section>
+
+<section class="cl-learning-hub" data-reveal>
+  <div class="cl-hub-heading"><div><div class="eyebrow">LEARN BY DOING</div><h2>Your security workspace.</h2></div><p>Understand a finding, try it in a safe lab, then keep building with guided learning paths.</p></div>
+  <div class="cl-hub-grid">
+    <article class="cl-hub-card cl-tutor-card"><div class="cl-hub-icon">✦</div><div class="cl-card-label">AI TUTOR</div><h3>Make complex concepts clear.</h3><p>Ask questions about security concepts and CyberLord findings, with explanations designed for learners.</p><a href="{{ url_for('tutor') }}">Meet your AI Tutor <span>→</span></a><div class="cl-progress-label"><span>Learning path</span><span>In your own time</span></div><div class="cl-progress"><i style="width:68%"></i></div></article>
+    <article class="cl-hub-card cl-lab-card"><div class="cl-card-label">CODE LAB · SAFE PRACTICE</div><h3>Practice in the terminal.</h3><div class="cl-terminal"><div class="cl-terminal-bar"><i></i><i></i><i></i><span>cyberlord-lab</span></div><pre><span class="cl-code-prompt">$</span> <span class="cl-code-cmd">curl</span> -I https://your-site.com
+<span class="cl-code-success">HTTP/2 200</span>
+<span class="cl-code-key">strict-transport-security:</span> enabled
+<span class="cl-code-comment"># Review your security headers</span></pre></div><a href="{{ url_for('code_lab') }}">Open Code Lab <span>→</span></a></article>
+    <article class="cl-hub-card cl-academy-card"><div class="cl-hub-icon">⌘</div><div class="cl-card-label">CYBER ACADEMY</div><h3>Follow a learning path.</h3><p>Move from security foundations to hands-on web and network security lessons.</p><div class="cl-path"><span>01</span><div><b>Security foundations</b><small>Start with the essentials</small></div><span class="cl-path-check">✓</span></div><div class="cl-path"><span>02</span><div><b>Web security</b><small>Practice the core skills</small></div><span>→</span></div><a href="{{ url_for('academy') }}">Explore the Academy <span>→</span></a></article>
   </div>
 </section>
 
@@ -112,11 +113,6 @@
     </ul>
     <a class="btn primary" href="{{ url_for('register') }}">Explore CyberLord</a>
     <p class="fine-print">The assistant provides educational information, not a substitute for independent verification.</p>
-  </div>
-  <div class="ai-promo-art" aria-label="Preview of the AI Tutor and Code Lab">
-    <div class="ai-orb" aria-hidden="true">✦</div>
-    <div class="ai-chat-sample"><b>AI TUTOR</b><p>“Explain this finding in beginner-friendly steps.”</p><small>Clear context · Practical next step</small></div>
-    <div class="code-lab-sample"><b>CODE LAB</b><code>def review_headers(headers):</code><span>✓ Safe practice workspace</span></div>
   </div>
 </section>
 
@@ -137,6 +133,7 @@
     <article class="public-plan" data-reveal>
       <div class="eyebrow">MORE INTELLIGENCE</div>
       <h3>PRO</h3>
+      <span class="cl-popular-badge">MOST POPULAR</span>
       <div class="public-price">₦6,300 <small>/ 30 days</small></div>
       <ul><li>Everything in Free</li><li>Phone Intelligence</li><li>Individual Email Review</li><li>Breach Exposure module</li></ul>
       <a class="btn primary" href="{{ url_for('register') }}">Explore Pro</a>
@@ -163,13 +160,13 @@
   <div class="section-intro">
     <div class="eyebrow">FEEDBACK</div>
     <h2>What visitors think.</h2>
-    {% if review_summary and review_summary.review_count >= 3 %}
+    {% if review_summary and review_summary.review_count %}
       <p class="reviews-average">Average rating: {{ review_summary.average_rating }} / 5 from {{ review_summary.review_count }} approved review{{ 's' if review_summary.review_count != 1 else '' }}</p>
     {% else %}
-      <p class="founding-tester-invite">CyberLord is welcoming its first founding testers. Try a free check and tell us what would make the report clearer for you.</p>
+      <p>Approved reviews appear here. Share feedback about your experience with CyberLord.</p>
     {% endif %}
   </div>
-  {% if review_summary and review_summary.review_count >= 3 and review_summary.reviews %}
+  {% if review_summary and review_summary.reviews %}
     <div class="review-grid">
       {% for review in review_summary.reviews %}
         <article class="review-card">
@@ -181,13 +178,11 @@
     </div>
   {% endif %}
   <details class="review-disclosure">
-    <summary>Leave feedback</summary>
+    <summary>Founding Testers — leave feedback</summary>
     <form class="review-form" method="post" action="{{ url_for('api_submit_review') }}">
-      <h3>Share your experience</h3>
+      <h3>Founding Testers feedback</h3>
       <label>Your name (optional)<input type="text" name="name" maxlength="60" placeholder="Anonymous" autocomplete="name"></label>
-      <label>Rating
-        <select name="rating" required><option value="">Choose a rating</option><option value="5">★★★★★ (5)</option><option value="4">★★★★ (4)</option><option value="3">★★★ (3)</option><option value="2">★★ (2)</option><option value="1">★ (1)</option></select>
-      </label>
+      <fieldset class="cl-rating"><legend>Rating</legend><label><input type="radio" name="rating" value="5" required><span>★</span></label><label><input type="radio" name="rating" value="4"><span>★</span></label><label><input type="radio" name="rating" value="3"><span>★</span></label><label><input type="radio" name="rating" value="2"><span>★</span></label><label><input type="radio" name="rating" value="1"><span>★</span></label><small>Select your rating (5 to 1 stars)</small></fieldset>
       <label>Your review<textarea name="text" maxlength="500" rows="3" required placeholder="How was your experience with CyberLord?"></textarea></label>
       {% if not current_user.is_authenticated %}
         <label>Your email (optional)<input type="email" name="email" maxlength="120" placeholder="you@example.com" autocomplete="email"></label>

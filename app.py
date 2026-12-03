@@ -278,7 +278,6 @@ CSP = (
 @app.after_request
 def add_security_headers(response):
     response.headers["Content-Security-Policy"] = CSP
-    response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
@@ -296,14 +295,6 @@ def csrf_token():
 
 
 app.jinja_env.globals["csrf_token"] = csrf_token
-
-
-@app.before_request
-def enforce_https_at_proxy():
-    """Keep public URLs HTTPS when the TLS terminator forwards an HTTP hop."""
-    forwarded_proto = request.headers.get("X-Forwarded-Proto", "https").split(",", 1)[0].strip().lower()
-    if forwarded_proto == "http":
-        return redirect(request.url.replace("http://", "https://", 1), code=308)
 
 
 @app.before_request
@@ -1378,29 +1369,6 @@ def index():
     except Exception:
         review_summary = {"average_rating": 0.0, "review_count": 0, "reviews": []}
     return render_template("index.html", review_summary=review_summary)
-
-
-@app.route("/api/public-domain-check", methods=["GET"])
-@rate_limit("scan")
-def public_domain_check():
-    """Run the free, non-persistent domain preview used by the landing page."""
-    try:
-        domain = normalize_domain(form_str("domain", 254) or request.args.get("domain", ""))
-        result = scan_domain(domain)
-        return jsonify(result={
-            "target": domain,
-            "findings": result.get("findings", [])[:5],
-            "evidence": result.get("evidence", {}),
-            "checked_at": datetime.now(timezone.utc).isoformat(),
-            "scope_note": "Free preview only. Sign in to save a scan and unlock the full workspace."
-        })
-    except ValueError as exc:
-        return jsonify(error=str(exc)), 400
-    except requests.RequestException:
-        return jsonify(error="The domain could not be checked right now. Please try again."), 502
-    except Exception:
-        app.logger.exception("Public domain preview failed")
-        return jsonify(error="The free preview could not be completed. Please try again."), 500
 
 
 @app.route("/about")

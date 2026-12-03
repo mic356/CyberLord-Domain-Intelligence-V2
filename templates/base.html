@@ -7,19 +7,16 @@
 <link rel="icon" type="image/svg+xml" href="{{ url_for('static',filename='favicon.svg') }}?v=20261203-brand">
 <link rel="apple-touch-icon" href="{{ url_for('static',filename='favicon-180.png') }}?v=20261203-brand">
 <script>(function(){try{var t=localStorage.getItem('cl-theme');if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;}else{document.documentElement.dataset.theme='light';}}catch(e){document.documentElement.dataset.theme='light';}try{var m=document.getElementById('theme-color-meta');if(m){m.content=document.documentElement.dataset.theme==='light'?'#f4f6f6':'#11191b';}}catch(e){}})();</script>
-<link rel="canonical" href="{% block canonical %}{{ request.url.replace('http://', 'https://', 1) }}{% endblock %}">
+<link rel="canonical" href="{% block canonical %}{{ request.url }}{% endblock %}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="CyberLord">
 <meta property="og:title" content="{% block og_title %}{{ self.title() }}{% endblock %}">
 <meta property="og:description" content="{% block og_description %}{{ self.description() }}{% endblock %}">
-<meta property="og:url" content="{{ request.url.replace('http://', 'https://', 1) }}">
-<meta property="og:image" content="{{ url_for('static',filename='favicon-180.png', _external=True, _scheme='https') }}">
-<meta property="og:image:alt" content="CyberLord silver-and-black cybersecurity workspace">
+<meta property="og:url" content="{{ request.url }}">
 <meta property="og:locale" content="en_NG">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{{ self.og_title() }}">
 <meta name="twitter:description" content="{{ self.og_description() }}">
-<meta name="twitter:image" content="{{ url_for('static',filename='favicon-180.png', _external=True, _scheme='https') }}">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://cyberlord.name.ng/#website","url":"https://cyberlord.name.ng/","name":"CyberLord","description":"Cyber intelligence, domain reconnaissance, website security assessment and cybersecurity education.","publisher":{"@id":"https://cyberlord.name.ng/#organization"}},{"@type":"Organization","@id":"https://cyberlord.name.ng/#organization","name":"CyberLord","alternateName":"Team Cyber","description":"Cybersecurity company providing cyber intelligence, website security assessment and cybersecurity education.","url":"https://cyberlord.name.ng/","email":"workcyber556@gmail.com","address":{"@type":"PostalAddress","addressLocality":"Owerri","addressRegion":"Imo State","addressCountry":"NG"},"sameAs":["https://www.facebook.com/profile.php?id=61584142757142","https://wa.me/2347085935868"],"founder":{"@id":"https://cyberlord.name.ng/founder#person"}},{"@type":"Person","@id":"https://cyberlord.name.ng/founder#person","name":"Ogbonna Michael Chinedu","url":"https://cyberlord.name.ng/founder","jobTitle":"Founder and Chief Executive Officer","founder":{"@id":"https://cyberlord.name.ng/#organization"},"worksFor":{"@id":"https://cyberlord.name.ng/#organization"}}]}</script>
 {% block structured_data %}{% endblock %}
 <link rel="stylesheet" href="{{ url_for('static',filename='style.css') }}?v=20261204-ai-colour">
@@ -30,7 +27,6 @@
 <link rel="stylesheet" href="{{ url_for('static',filename='css/components.css') }}">
 <link rel="stylesheet" href="{{ url_for('static',filename='css/professional.css') }}?v=20261203-professional">
 <link rel="stylesheet" href="{{ url_for('static',filename='css/ai-workspace.css') }}?v=20261204-ai-input-fix">
-<link rel="stylesheet" href="{{ url_for('static',filename='css/site-landing.css') }}?v=20261203-landing">
 {% block page_styles %}{% endblock %}
 <style>.brand{display:flex;align-items:center;gap:10px}.brand-logo{width:42px;height:42px;object-fit:contain;display:block}.brand small{display:block;font-size:.62rem;letter-spacing:.13em;opacity:.72;margin-top:2px}@media(max-width:700px){.brand-logo{width:34px;height:34px}}</style>
 </head><body class="{% block body_class %}{% endblock %}">
@@ -71,6 +67,5 @@
 <script src="{{ url_for('static',filename='voice.js') }}?v=20261204-voice-ui"></script>
 <script src="{{ url_for('static',filename='report.js') }}"></script>
 <script src="{{ url_for('static',filename='js/site-motion.js') }}?v=20261201-motion"></script>
-<script src="{{ url_for('static',filename='js/site-landing.js') }}?v=20261203-landing" defer></script>
 {% block page_scripts %}{% endblock %}
 </body></html>
