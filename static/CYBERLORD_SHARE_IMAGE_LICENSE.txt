@@ -1,0 +1,8 @@
+CyberLord social-share image placeholder
+
+cyberlord-share.jpg is a local copy of the existing static/academy/course-career.jpg
+asset so the Open Graph integration has a real human-team photograph to reference.
+The ZIP did not include source or licensing provenance for that photograph. Do not
+claim that it is licensed for public redistribution. Replace cyberlord-share.jpg
+with a properly licensed 1200x675 photograph before publishing if the source licence
+cannot be confirmed.
