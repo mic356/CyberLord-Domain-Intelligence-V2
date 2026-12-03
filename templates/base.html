@@ -4,8 +4,8 @@
 <meta name="robots" content="{% block robots %}index, follow{% endblock %}">
 <meta name="msvalidate.01" content="B6A86AAD7AFC8D27DE2B4377654836B8" />
 <meta name="theme-color" id="theme-color-meta" content="#f4f6f6">
-<link rel="icon" type="image/svg+xml" href="{{ url_for('static',filename='favicon.svg') }}?v=20261203-brand">
-<link rel="apple-touch-icon" href="{{ url_for('static',filename='favicon-180.png') }}?v=20261203-brand">
+<link rel="icon" type="image/png" href="{{ url_for('static',filename='cyberlord-emblem.png') }}?v=20261203-emblem">
+<link rel="apple-touch-icon" href="{{ url_for('static',filename='cyberlord-emblem.png') }}?v=20261203-emblem">
 <script>(function(){try{var t=localStorage.getItem('cl-theme');if(t==='light'||t==='dark'){document.documentElement.dataset.theme=t;}else{document.documentElement.dataset.theme='light';}}catch(e){document.documentElement.dataset.theme='light';}try{var m=document.getElementById('theme-color-meta');if(m){m.content=document.documentElement.dataset.theme==='light'?'#f4f6f6':'#11191b';}}catch(e){}})();</script>
 <link rel="canonical" href="{% block canonical %}{{ request.url }}{% endblock %}">
 <meta property="og:type" content="website">
@@ -37,9 +37,10 @@
 <link rel="stylesheet" href="{{ url_for('static',filename='css/ai-workspace.css') }}?v=20261204-ai-input-fix">
 {% block page_styles %}{% endblock %}
 <style>.brand{display:flex;align-items:center;gap:10px}.brand-logo{width:42px;height:42px;object-fit:contain;display:block}.brand small{display:block;font-size:.62rem;letter-spacing:.13em;opacity:.72;margin-top:2px}@media(max-width:700px){.brand-logo{width:34px;height:34px}}</style>
+<style>.hero-note{color:#2563eb!important}.brand-logo{filter:drop-shadow(0 0 8px #1683ff55)}</style>
 </head><body class="{% block body_class %}{% endblock %}">
 <header class="top">
-  <a class="brand" href="{{ url_for('index') }}"><img class="brand-logo" src="{{ url_for('static',filename='favicon.svg') }}?v=20261203-brand" alt="" aria-hidden="true"><span>CyberLord <small>DOMAIN INTELLIGENCE</small></span></a>
+  <a class="brand" href="{{ url_for('index') }}"><img class="brand-logo" src="{{ url_for('static',filename='cyberlord-emblem.png') }}?v=20261203-emblem" alt="" aria-hidden="true"><span>CyberLord <small>DOMAIN INTELLIGENCE</small></span></a>
   <nav aria-label="Main navigation">
     <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch between light and dark theme" aria-pressed="false" title="Switch between light and dark theme"><span class="icon-moon" aria-hidden="true">☾</span><span class="icon-sun" aria-hidden="true">☀</span></button>
     {% if current_user.is_authenticated %}
@@ -62,6 +63,7 @@
 </main>
 <footer>
   CyberLord · Cybersecurity Company.<br>
+  Scan with care, stay secure everywhere.<br>
   Team: Team Cyber · Owerri, Imo State, Nigeria · Defensive security and authorized testing only.<br>
   Support: <a href="mailto:workcyber556@gmail.com">workcyber556@gmail.com</a> ·
   <a href="https://wa.me/2347085935868" target="_blank" rel="noopener">WhatsApp: 07085935868</a> ·
