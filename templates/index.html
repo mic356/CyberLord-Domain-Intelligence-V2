@@ -12,10 +12,14 @@
     <div class="eyebrow">WEBSITE SECURITY &amp; DOMAIN INTELLIGENCE</div>
     <h1>Understand your website's security, <span>without the guesswork.</span></h1>
     <p class="hero-lede">Review public security signals, understand what they mean and find practical next steps. Start with a free account and check only assets you own or are authorised to assess.</p>
-    <div class="actions">
-      <a class="btn primary hero-cta" href="{{ url_for('register') }}">Create a free account</a>
-      <a class="btn ghost hero-secondary" href="{{ url_for('pricing') }}">View plans</a>
-    </div>
+    <form class="hero-check" id="hero-domain-check" action="{{ url_for('public_domain_check') }}" method="get">
+      <label for="hero-domain">Check a domain you own</label>
+      <div class="hero-check-row"><input id="hero-domain" name="domain" type="text" inputmode="url" placeholder="mybusiness.com.ng" autocomplete="url" required><button class="btn primary hero-cta" type="submit">Run Free Check</button></div>
+      <button class="sample-link" type="button" data-sample-domain="example.org">Try sample: example.org</button>
+      <p class="hero-check-note">A quick public check—no account required. Full reports and saved history are available after sign-in.</p>
+      <div class="hero-check-result" id="hero-check-result" role="status" aria-live="polite" hidden></div>
+    </form>
+    <div class="actions"><a class="btn ghost hero-secondary" href="{{ url_for('register') }}">Create a free account</a><a class="text-link" href="{{ url_for('pricing') }}">View plans</a></div>
     <div class="hero-proof">
       <span>Evidence-led checks</span>
       <span>Plain-language guidance</span>
@@ -35,6 +39,7 @@
       <div class="preview-check"><span>HTTP headers</span><b>Review</b></div>
       <p class="preview-footnote">An example of the checks available in CyberLord. Not a live scan.</p>
     </article>
+    <p class="founder-note">Built in Owerri by Team Cyber.</p>
   </div>
 </section>
 
@@ -108,6 +113,11 @@
     <a class="btn primary" href="{{ url_for('register') }}">Explore CyberLord</a>
     <p class="fine-print">The assistant provides educational information, not a substitute for independent verification.</p>
   </div>
+  <div class="ai-promo-art" aria-label="Preview of the AI Tutor and Code Lab">
+    <div class="ai-orb" aria-hidden="true">✦</div>
+    <div class="ai-chat-sample"><b>AI TUTOR</b><p>“Explain this finding in beginner-friendly steps.”</p><small>Clear context · Practical next step</small></div>
+    <div class="code-lab-sample"><b>CODE LAB</b><code>def review_headers(headers):</code><span>✓ Safe practice workspace</span></div>
+  </div>
 </section>
 
 <section class="landing-section pricing-preview" id="plans-preview" data-reveal>
@@ -153,13 +163,13 @@
   <div class="section-intro">
     <div class="eyebrow">FEEDBACK</div>
     <h2>What visitors think.</h2>
-    {% if review_summary and review_summary.review_count %}
+    {% if review_summary and review_summary.review_count >= 3 %}
       <p class="reviews-average">Average rating: {{ review_summary.average_rating }} / 5 from {{ review_summary.review_count }} approved review{{ 's' if review_summary.review_count != 1 else '' }}</p>
     {% else %}
-      <p>Approved reviews appear here. Share feedback about your experience with CyberLord.</p>
+      <p class="founding-tester-invite">CyberLord is welcoming its first founding testers. Try a free check and tell us what would make the report clearer for you.</p>
     {% endif %}
   </div>
-  {% if review_summary and review_summary.reviews %}
+  {% if review_summary and review_summary.review_count >= 3 and review_summary.reviews %}
     <div class="review-grid">
       {% for review in review_summary.reviews %}
         <article class="review-card">
