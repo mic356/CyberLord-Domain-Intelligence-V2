@@ -76,11 +76,13 @@
 <div class="dashboard-disclosure-content">
 <p class="muted">Subscriptions last 30 days after Paystack confirms payment.</p>
 <div class="plans">
-<article class="plan"><div class="eyebrow">ESSENTIAL</div><h3>PRO</h3><div class="price">₦6,300 <small>/ 30 days</small></div><p>Phone Intelligence, Individual Email Review and Breach Exposure.</p>
+<article class="plan"><div class="eyebrow">ESSENTIAL</div><h3>PRO</h3><div class="price">₦6,300 <small>/ 30 days</small></div><p>Phone Intelligence, Individual Email Review, Breach Exposure and PRO cybersecurity PDFs.</p>
 <form method="post" action="{{ url_for('payment_initialize') }}" class="paystack-checkout-form"><input type="hidden" name="plan" value="pro"><button class="btn primary btn-pay" type="submit" {% if not paystack_live_ready %}disabled{% endif %}>Pay securely with Paystack</button></form>
+<a class="plan-library-link" href="{{ url_for('academy_library', plan=1) }}">Browse PRO PDF books →</a>
 </article>
-<article class="plan featured"><div class="eyebrow">FULL ACCESS</div><h3>PRO PLUS</h3><div class="price">₦12,600 <small>/ 30 days</small></div><p>Everything in PRO plus Attack Surface Map, CVE Intelligence, Compare Domains and Limited Port Scanner.</p>
+<article class="plan featured"><div class="eyebrow">FULL ACCESS</div><h3>PRO PLUS</h3><div class="price">₦12,600 <small>/ 30 days</small></div><p>Everything in PRO plus Attack Surface Map, CVE Intelligence, Compare Domains, Limited Port Scanner and PRO PLUS PDFs.</p>
 <form method="post" action="{{ url_for('payment_initialize') }}" class="paystack-checkout-form"><input type="hidden" name="plan" value="pro_plus"><button class="btn primary btn-pay" type="submit" {% if not paystack_live_ready %}disabled{% endif %}>Pay securely with Paystack</button></form>
+<a class="plan-library-link" href="{{ url_for('academy_library', plan=2) }}">Browse PRO PLUS PDF books →</a>
 </article>
 <article class="plan"><div class="eyebrow">TUTOR UPGRADE</div><h3>TUTOR PRO</h3><div class="price">₦6,300 <small>/ 30 days</small></div><p>Unlimited tutor questions, voice tutor and Code Lab access. This add-on does not replace PRO or PRO PLUS.</p>
 <form method="post" action="{{ url_for('payment_initialize') }}" class="paystack-checkout-form"><input type="hidden" name="plan" value="tutor_pro"><button class="btn primary btn-pay" type="submit" {% if not paystack_live_ready %}disabled{% endif %}>Pay securely with Paystack</button></form>

@@ -11,6 +11,8 @@ services:
         generateValue: true
       - key: CYBERLORD_CSRF_ENABLED
         value: "true"
+      - key: ADSENSE_PUBLISHER_ID
+        sync: false
       - key: GOOGLE_CLIENT_ID
         sync: false
       - key: GOOGLE_CLIENT_SECRET

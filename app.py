@@ -32,6 +32,7 @@ from reportlab.lib.units import mm
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Preformatted, Table, TableStyle, KeepTogether
 
 from academy_questions import ACADEMY_LESSONS, ACADEMY_COURSES, get_course_for_lesson, course_lessons
+from cybersecurity_library import GUIDES as CYBERSECURITY_GUIDES, GUIDE_BY_ID as CYBERSECURITY_GUIDE_BY_ID, REFERENCES as CYBERSECURITY_REFERENCES, PRACTICE_EXERCISES as CYBERSECURITY_PRACTICE_EXERCISES
 
 app = Flask(__name__)
 _configured_secret = os.getenv("SECRET_KEY", "").strip()
@@ -43,6 +44,8 @@ if not _configured_secret:
     # but also prevents session forgery with a repository-known value.
     _configured_secret = secrets.token_hex(32)
 app.config["SECRET_KEY"] = _configured_secret
+_adsense_candidate = os.getenv("ADSENSE_PUBLISHER_ID", "").strip()
+app.config["ADSENSE_PUBLISHER_ID"] = _adsense_candidate if re.fullmatch(r"ca-pub-[0-9]{16}", _adsense_candidate) else ""
 # Large media bypasses Flask request-body limits through direct multipart object-storage uploads.
 # Ordinary chat/image endpoints retain a conservative request cap.
 app.config["MAX_CONTENT_LENGTH"] = int(os.getenv("CYBERLORD_WEB_REQUEST_MAX_BYTES", str(30 * 1024 * 1024)))
@@ -265,11 +268,12 @@ def form_str(name, max_length):
 # ---------------------------------------------------------------------------
 CSP = (
     "default-src 'self'; "
-    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+    "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://pagead2.googlesyndication.com https://*.googlesyndication.com https://*.doubleclick.net; "
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net; "
     "font-src 'self' https://fonts.gstatic.com; "
     "img-src 'self' data: https:; "
     "connect-src 'self' https:; "
+    "frame-src 'self' https://*.googlesyndication.com https://*.doubleclick.net https://*.google.com; "
     "object-src 'none'; "
     "base-uri 'self'; "
     "form-action 'self'; "
@@ -709,6 +713,7 @@ def plan_rank(user=None):
 
 def course_locked(course, user=None):
     return plan_rank(user) < int(course.get("plan", 0))
+
 
 def require_tool(tool):
     def decorator(fn):
@@ -1458,6 +1463,15 @@ def robots():
     return app.response_class("User-agent: *\nAllow: /\nDisallow: /dashboard\nDisallow: /academy\nDisallow: /admin\nDisallow: /api/\nDisallow: /scan/\nDisallow: /history/\nDisallow: /payment/\nDisallow: /monitoring\nDisallow: /advanced-intelligence\nDisallow: /security-centre\nDisallow: /interaction-board\n\nSitemap: https://cyberlord.name.ng/sitemap.xml\n", mimetype="text/plain")
 
 
+@app.route("/ads.txt")
+def ads_txt():
+    publisher_id = app.config.get("ADSENSE_PUBLISHER_ID", "")
+    if not publisher_id:
+        return app.response_class("", status=404, mimetype="text/plain")
+    publisher_number = publisher_id.removeprefix("ca-pub-")
+    return app.response_class(f"google.com, {publisher_number}, DIRECT, f08c47fec0942fa0\n", mimetype="text/plain")
+
+
 @app.route("/privacy")
 def privacy():
     return render_template("privacy.html")
@@ -1716,6 +1730,100 @@ def academy():
     return render_template("academy.html", courses=courses, completed=total_done, total=total_all,
                            continue_lesson=continue_lesson,
                            xp_points=xp_points, badges=badges)
+
+
+@app.route("/academy/library")
+def academy_library():
+    """Standalone Cybersecurity Library storefront; browsing is public."""
+    signed_in = bool(current_user.is_authenticated)
+    user_rank = plan_rank(current_user) if signed_in else 0
+    guides = []
+    for guide in CYBERSECURITY_GUIDES:
+        item = dict(guide)
+        item["plan_name"] = PLANS["pro_plus" if guide["plan"] == 2 else "pro" if guide["plan"] == 1 else "free"]["name"]
+        item["included_in_plan"] = signed_in and user_rank >= int(guide["plan"])
+        item["can_download"] = signed_in and item["included_in_plan"]
+        guides.append(item)
+    categories = sorted({guide["category"] for guide in guides})
+    guides.sort(key=lambda guide: (guide["category"].casefold(), guide["title"].casefold()))
+    selected_plan = request.args.get("plan", "")
+    if selected_plan not in ("0", "1", "2"):
+        selected_plan = ""
+    return render_template("academy_library.html", guides=guides, categories=categories,
+                           current_rank=user_rank, selected_plan=selected_plan)
+
+
+@app.route("/academy/library/<guide_id>.pdf")
+@login_required
+def academy_library_download(guide_id):
+    """Generate and serve an original library book after server-side plan check."""
+    guide = CYBERSECURITY_GUIDE_BY_ID.get(guide_id)
+    if not guide:
+        abort(404)
+    required_rank = int(guide["plan"])
+    if plan_rank(current_user) < required_rank:
+        required_plan = PLANS["pro_plus" if required_rank == 2 else "pro"]
+        flash("This PDF is included with the " + required_plan["name"] + " plan. Choose a plan to unlock it.", "warning")
+        return redirect(url_for("dashboard") + "#plans")
+
+    styles = getSampleStyleSheet()
+    styles.add(ParagraphStyle(name="LibraryBookTitle", parent=styles["Title"], fontName="Helvetica-Bold",
+                              fontSize=25, leading=30, textColor=colors.HexColor("#153b5b"), spaceAfter=14))
+    styles.add(ParagraphStyle(name="LibraryBookDeck", parent=styles["BodyText"], fontSize=12, leading=18,
+                              textColor=colors.HexColor("#526578"), spaceAfter=18))
+    styles.add(ParagraphStyle(name="LibraryBookHeading", parent=styles["Heading2"], fontName="Helvetica-Bold",
+                              fontSize=15, leading=19, textColor=colors.HexColor("#126b75"),
+                              spaceBefore=15, spaceAfter=7, keepWithNext=True))
+    styles.add(ParagraphStyle(name="LibraryBookBody", parent=styles["BodyText"], fontName="Helvetica",
+                              fontSize=10, leading=15, textColor=colors.HexColor("#233244"), spaceAfter=9))
+    styles.add(ParagraphStyle(name="LibraryBookSmall", parent=styles["BodyText"], fontSize=8, leading=11,
+                              textColor=colors.HexColor("#526578"), spaceAfter=5))
+    styles.add(ParagraphStyle(name="LibraryBookCallout", parent=styles["BodyText"], fontSize=9, leading=13,
+                              textColor=colors.HexColor("#153b5b"), backColor=colors.HexColor("#edf5f6"),
+                              borderColor=colors.HexColor("#b8d8da"), borderWidth=.6, borderPadding=9,
+                              spaceBefore=7, spaceAfter=12))
+
+    def footer(canvas, doc):
+        canvas.saveState()
+        width, _ = A4
+        canvas.setStrokeColor(colors.HexColor("#d8e3e8"))
+        canvas.line(18*mm, 15*mm, width-18*mm, 15*mm)
+        canvas.setFont("Helvetica", 8)
+        canvas.setFillColor(colors.HexColor("#526578"))
+        canvas.drawString(18*mm, 10*mm, "CYBERLORD  /  CYBERSECURITY LIBRARY")
+        canvas.drawRightString(width-18*mm, 10*mm, "Page %s" % doc.page)
+        canvas.restoreState()
+
+    pdf_buffer = BytesIO()
+    safe_title = str(guide["title"])
+    doc = SimpleDocTemplate(pdf_buffer, pagesize=A4, rightMargin=20*mm, leftMargin=20*mm,
+                            topMargin=20*mm, bottomMargin=23*mm, title=safe_title,
+                            author="CyberLord Cybersecurity Library", subject=guide["category"])
+    story = [Paragraph("CYBERLORD  /  CYBERSECURITY LIBRARY", styles["LibraryBookSmall"]), Spacer(1, 16),
+             Paragraph(escape(safe_title), styles["LibraryBookTitle"]),
+             Paragraph(escape(guide["description"]), styles["LibraryBookDeck"]),
+             Paragraph("A practical, carefully organized learning guide · " + escape(guide["level"]), styles["LibraryBookSmall"]),
+             Spacer(1, 16),
+             Paragraph("How to use this book", styles["LibraryBookHeading"]),
+             Paragraph("Read the chapters in order or use them as a reference. The examples are designed for learning and defensive practice. Apply technical exercises only to systems you own or have explicit permission to assess.", styles["LibraryBookBody"]),
+             Paragraph("Scope and responsible use: Cybersecurity is a broad and changing field. This guide is a focused learning resource, not a claim to contain every possible fact, a substitute for current vendor documentation, or legal advice. Verify procedures against the systems and rules that apply to your environment.", styles["LibraryBookCallout"])]
+    for heading, body in guide["sections"]:
+        story.extend([Paragraph(escape(heading), styles["LibraryBookHeading"]),
+                      Paragraph(escape(body), styles["LibraryBookBody"])])
+    story.append(Paragraph("Practical review checklist", styles["LibraryBookHeading"]))
+    for item in guide["checklist"]:
+        story.append(Paragraph("•  " + escape(item), styles["LibraryBookBody"]))
+    story.extend([Paragraph("Try it in a safe setting", styles["LibraryBookHeading"]),
+                  Paragraph(escape(CYBERSECURITY_PRACTICE_EXERCISES.get(guide_id, "Summarize one lesson, identify a safe practice setting and write down how you will verify your result.")), styles["LibraryBookBody"])])
+    story.extend([Paragraph("Further reading", styles["LibraryBookHeading"]),
+                  Paragraph("The following authoritative resources can help you check current guidance and continue studying:", styles["LibraryBookBody"])])
+    for ref_title, ref_url in CYBERSECURITY_REFERENCES:
+        story.append(Paragraph("•  " + escape(ref_title) + "<br/><font color='#126b75'>" + escape(ref_url) + "</font>", styles["LibraryBookSmall"]))
+    story.extend([Spacer(1, 14), Paragraph("CyberLord Cybersecurity Library · Prepared for independent study", styles["LibraryBookSmall"])])
+    doc.build(story, onFirstPage=footer, onLaterPages=footer)
+    pdf_buffer.seek(0)
+    filename = re.sub(r"[^a-z0-9]+", "-", guide_id.lower()).strip("-") + ".pdf"
+    return send_file(pdf_buffer, mimetype="application/pdf", as_attachment=True, download_name=filename)
 
 @app.route("/academy/<slug>", methods=["GET", "POST"])
 @login_required
@@ -2421,14 +2529,14 @@ def payment_initialize():
         or "application/json" in request.headers.get("Accept", "")
         or request.headers.get("X-Requested-With") == "XMLHttpRequest"
     )
-
     def payment_error(message, status=400):
         if wants_json:
             return jsonify(ok=False, error=message), status
         flash(message, "error")
         return redirect(url_for("dashboard") + "#plans")
 
-    plan = (request.form.get("plan") or (request.get_json(silent=True) or {}).get("plan") or "").strip()
+    body = request.get_json(silent=True) or {}
+    plan = (request.form.get("plan") or body.get("plan") or "").strip()
     if plan not in ("pro", "pro_plus", "tutor_pro"):
         return payment_error("Please choose a valid CyberLord plan.", 400)
 

@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Cybersecurity Library Store | CyberLord Academy{% endblock %}
+{% block description %}Browse practical cybersecurity books and downloadable PDF guides in the CyberLord Library Store.{% endblock %}
+{% block page_styles %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/academy-library.css') }}?v=20261205-library-store">
+{% endblock %}
+{% block content %}
+<div class="library-page">
+  <nav class="library-breadcrumb" aria-label="Breadcrumb"><a href="{{ url_for('academy') if current_user.is_authenticated else url_for('login', next=url_for('academy')) }}">Academy</a><span aria-hidden="true">/</span><span>Cybersecurity Library</span></nav>
+  <header class="library-hero">
+    <div class="library-hero-copy">
+      <div class="eyebrow">CYBERLORD ACADEMY · DIGITAL BOOKSTORE</div>
+      <h1>Cybersecurity Library</h1>
+      <p>Choose a subject and download a practical guide as a PDF. Free books are open to all signed-in members; paid books are included with an active Pro or Pro Plus plan.</p>
+      <div class="library-hero-notes"><span>Original learning guides</span><span>Instant PDF downloads</span><span>Free · Pro · Pro Plus</span></div>
+    </div>
+    <div class="library-hero-card" aria-label="Library access information">
+      <span class="library-book-mark" aria-hidden="true">CL</span>
+      <strong>Your cybersecurity bookshelf</strong>
+      <p>Books are organized by subject. Activate a CyberLord plan to unlock its matching collection; Pro Plus also includes Pro and Free books.</p>
+      {% if current_user.is_authenticated %}<span class="library-current-plan">Your plan: {{ 'PRO PLUS' if current_rank >= 2 else 'PRO' if current_rank >= 1 else 'FREE' }}</span>{% else %}<a href="{{ url_for('login', next=url_for('academy_library')) }}">Sign in to download →</a>{% endif %}
+    </div>
+  </header>
+
+  <section class="library-tools" aria-label="Find a book">
+    <label class="library-search"><span>Search books</span><input id="library-search" type="search" placeholder="Try “network”, “privacy” or “incident response”" autocomplete="off"></label>
+    <label class="library-filter"><span>Topic</span><select id="library-category"><option value="">All topics</option>{% for category in categories %}<option value="{{ category|lower }}">{{ category }}</option>{% endfor %}</select></label>
+    <label class="library-filter"><span>Access</span><select id="library-plan"><option value="" {% if not selected_plan %}selected{% endif %}>All access</option><option value="0" {% if selected_plan == '0' %}selected{% endif %}>Free</option><option value="1" {% if selected_plan == '1' %}selected{% endif %}>Pro</option><option value="2" {% if selected_plan == '2' %}selected{% endif %}>Pro Plus</option></select></label>
+    <p class="library-results" id="library-results" aria-live="polite">{{ guides|length }} books in the collection</p>
+  </section>
+
+  <section class="library-grid" id="library-grid" aria-label="Cybersecurity books">
+    {% for guide in guides %}
+    <article class="library-book-card" data-library-book data-category="{{ guide.category|lower }}" data-plan="{{ guide.plan }}" data-search="{{ guide.title }} {{ guide.category }} {{ guide.level }} {{ guide.description }}">
+      <div class="library-book-cover"><span class="library-cover-brand">CYBERLORD <small>CYBERSECURITY LIBRARY</small></span><span class="library-cover-icon" aria-hidden="true">{% if guide.category == 'Application Security' %}⌘{% elif guide.category == 'Networks' %}⇄{% elif guide.category == 'Forensics' %}⌕{% elif guide.category == 'Cryptography' %}◇{% else %}▤{% endif %}</span><span class="library-cover-topic">{{ guide.category }}</span></div>
+      <div class="library-book-info">
+        <div class="library-book-meta"><span>{{ guide.level }}</span><span class="plan-badge plan-{{ guide.plan_name|lower|replace(' ', '-') }}">{{ guide.plan_name }}</span></div>
+        <h2>{{ guide.title }}</h2>
+        <p>{{ guide.description }}</p>
+        <div class="library-book-foot"><span>{% if guide.included_in_plan and guide.plan > 0 %}Included with your {{ guide.plan_name }} plan{% elif guide.plan == 0 %}Free PDF · Read at your pace{% else %}Included with {{ guide.plan_name }}{% endif %}</span>
+          {% if guide.can_download %}<a class="library-download" href="{{ url_for('academy_library_download', guide_id=guide.id) }}">Download PDF <span aria-hidden="true">↓</span></a>
+          {% elif current_user.is_authenticated %}<a class="library-unlock" href="{{ url_for('dashboard') }}#plans">Unlock with {{ guide.plan_name }} →</a>
+          {% else %}<a class="library-unlock" href="{{ url_for('login', next=url_for('academy_library')) }}">Sign in to access →</a>{% endif %}
+        </div>
+      </div>
+    </article>
+    {% endfor %}
+  </section>
+  <p class="library-empty" id="library-empty" hidden>No books match this search. Try a different topic or search word.</p>
+  <aside class="library-note"><strong>About the collection</strong><p>Cybersecurity is a large and continually changing field. Each book focuses on a defined topic, explains practical concepts in original language and points readers to authoritative sources for current details. Technical practice belongs in systems you own or are authorized to assess.</p></aside>
+</div>
+{% endblock %}
+{% block page_scripts %}<script src="{{ url_for('static', filename='js/academy-library.js') }}?v=20261205-library-store" defer></script>{% endblock %}
