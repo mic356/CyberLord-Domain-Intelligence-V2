@@ -1766,62 +1766,8 @@ def academy_library_download(guide_id):
         flash("This PDF is included with the " + required_plan["name"] + " plan. Choose a plan to unlock it.", "warning")
         return redirect(url_for("dashboard") + "#plans")
 
-    styles = getSampleStyleSheet()
-    styles.add(ParagraphStyle(name="LibraryBookTitle", parent=styles["Title"], fontName="Helvetica-Bold",
-                              fontSize=25, leading=30, textColor=colors.HexColor("#153b5b"), spaceAfter=14))
-    styles.add(ParagraphStyle(name="LibraryBookDeck", parent=styles["BodyText"], fontSize=12, leading=18,
-                              textColor=colors.HexColor("#526578"), spaceAfter=18))
-    styles.add(ParagraphStyle(name="LibraryBookHeading", parent=styles["Heading2"], fontName="Helvetica-Bold",
-                              fontSize=15, leading=19, textColor=colors.HexColor("#126b75"),
-                              spaceBefore=15, spaceAfter=7, keepWithNext=True))
-    styles.add(ParagraphStyle(name="LibraryBookBody", parent=styles["BodyText"], fontName="Helvetica",
-                              fontSize=10, leading=15, textColor=colors.HexColor("#233244"), spaceAfter=9))
-    styles.add(ParagraphStyle(name="LibraryBookSmall", parent=styles["BodyText"], fontSize=8, leading=11,
-                              textColor=colors.HexColor("#526578"), spaceAfter=5))
-    styles.add(ParagraphStyle(name="LibraryBookCallout", parent=styles["BodyText"], fontSize=9, leading=13,
-                              textColor=colors.HexColor("#153b5b"), backColor=colors.HexColor("#edf5f6"),
-                              borderColor=colors.HexColor("#b8d8da"), borderWidth=.6, borderPadding=9,
-                              spaceBefore=7, spaceAfter=12))
-
-    def footer(canvas, doc):
-        canvas.saveState()
-        width, _ = A4
-        canvas.setStrokeColor(colors.HexColor("#d8e3e8"))
-        canvas.line(18*mm, 15*mm, width-18*mm, 15*mm)
-        canvas.setFont("Helvetica", 8)
-        canvas.setFillColor(colors.HexColor("#526578"))
-        canvas.drawString(18*mm, 10*mm, "CYBERLORD  /  CYBERSECURITY LIBRARY")
-        canvas.drawRightString(width-18*mm, 10*mm, "Page %s" % doc.page)
-        canvas.restoreState()
-
-    pdf_buffer = BytesIO()
-    safe_title = str(guide["title"])
-    doc = SimpleDocTemplate(pdf_buffer, pagesize=A4, rightMargin=20*mm, leftMargin=20*mm,
-                            topMargin=20*mm, bottomMargin=23*mm, title=safe_title,
-                            author="CyberLord Cybersecurity Library", subject=guide["category"])
-    story = [Paragraph("CYBERLORD  /  CYBERSECURITY LIBRARY", styles["LibraryBookSmall"]), Spacer(1, 16),
-             Paragraph(escape(safe_title), styles["LibraryBookTitle"]),
-             Paragraph(escape(guide["description"]), styles["LibraryBookDeck"]),
-             Paragraph("A practical, carefully organized learning guide · " + escape(guide["level"]), styles["LibraryBookSmall"]),
-             Spacer(1, 16),
-             Paragraph("How to use this book", styles["LibraryBookHeading"]),
-             Paragraph("Read the chapters in order or use them as a reference. The examples are designed for learning and defensive practice. Apply technical exercises only to systems you own or have explicit permission to assess.", styles["LibraryBookBody"]),
-             Paragraph("Scope and responsible use: Cybersecurity is a broad and changing field. This guide is a focused learning resource, not a claim to contain every possible fact, a substitute for current vendor documentation, or legal advice. Verify procedures against the systems and rules that apply to your environment.", styles["LibraryBookCallout"])]
-    for heading, body in guide["sections"]:
-        story.extend([Paragraph(escape(heading), styles["LibraryBookHeading"]),
-                      Paragraph(escape(body), styles["LibraryBookBody"])])
-    story.append(Paragraph("Practical review checklist", styles["LibraryBookHeading"]))
-    for item in guide["checklist"]:
-        story.append(Paragraph("•  " + escape(item), styles["LibraryBookBody"]))
-    story.extend([Paragraph("Try it in a safe setting", styles["LibraryBookHeading"]),
-                  Paragraph(escape(CYBERSECURITY_PRACTICE_EXERCISES.get(guide_id, "Summarize one lesson, identify a safe practice setting and write down how you will verify your result.")), styles["LibraryBookBody"])])
-    story.extend([Paragraph("Further reading", styles["LibraryBookHeading"]),
-                  Paragraph("The following authoritative resources can help you check current guidance and continue studying:", styles["LibraryBookBody"])])
-    for ref_title, ref_url in CYBERSECURITY_REFERENCES:
-        story.append(Paragraph("•  " + escape(ref_title) + "<br/><font color='#126b75'>" + escape(ref_url) + "</font>", styles["LibraryBookSmall"]))
-    story.extend([Spacer(1, 14), Paragraph("CyberLord Cybersecurity Library · Prepared for independent study", styles["LibraryBookSmall"])])
-    doc.build(story, onFirstPage=footer, onLaterPages=footer)
-    pdf_buffer.seek(0)
+    from library_pdf import create_library_pdf
+    pdf_buffer = create_library_pdf(guide)
     filename = re.sub(r"[^a-z0-9]+", "-", guide_id.lower()).strip("-") + ".pdf"
     return send_file(pdf_buffer, mimetype="application/pdf", as_attachment=True, download_name=filename)
 
