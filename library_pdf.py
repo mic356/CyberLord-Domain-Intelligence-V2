@@ -80,12 +80,10 @@ def create_library_pdf(guide, project_dir=None):
                                  title=guide["title"], author="CyberLord Academy",
                                  subject=guide["category"], pageCompression=1)
     story = []
-    cover = os.path.join(root, "static", "library", "photos", "security-analyst.jpg")
+    cover = os.path.join(root, "static", guide.get("image", "library/photos/cybersecurity-studies.jpg"))
     if os.path.isfile(cover):
-        from PIL import Image as PILImage
-        with PILImage.open(cover) as photo:
-            ratio = photo.height / photo.width
-        story.extend([Spacer(1, 3*mm), Image(cover, width=168*mm, height=168*mm*ratio),
+        story.extend([Spacer(1, 3*mm), Image(cover, width=168*mm, height=78*mm,
+                                             kind="proportional", hAlign="CENTER"),
                       Spacer(1, 7*mm)])
     story.extend([
         Paragraph("CYBERLORD  /  ACADEMY LIBRARY", styles["BookBrand"]),

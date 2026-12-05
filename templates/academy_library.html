@@ -2,7 +2,7 @@
 {% block title %}Cybersecurity Library Store | CyberLord Academy{% endblock %}
 {% block description %}Browse practical cybersecurity books and downloadable PDF guides in the CyberLord Library Store.{% endblock %}
 {% block page_styles %}
-<link rel="stylesheet" href="{{ url_for('static', filename='css/academy-library.css') }}?v=20261205-library-store">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/academy-library.css') }}?v=20261205-library-store-photo2">
 {% endblock %}
 {% block content %}
 <div class="library-page">
@@ -31,9 +31,18 @@
 
   <section class="library-grid" id="library-grid" aria-label="Cybersecurity books">
     {% for guide in guides %}
+    {% set cover_image = guide.image %}
+    {% if not cover_image.startswith('library/photos/') %}
+      {% if guide.category in ['Complete Reference', 'Data Protection', 'Career Development'] %}{% set cover_image = 'library/photos/technical-bookshelf.jpg' %}
+      {% elif guide.category in ['Networks', 'Cloud Security', 'Governance'] %}{% set cover_image = 'library/photos/data-center.jpg' %}
+      {% elif guide.category in ['Cryptography', 'Security Testing'] %}{% set cover_image = 'library/photos/code-screen.jpg' %}
+      {% elif guide.category in ['Security Operations', 'Forensics', 'Emerging Technology'] %}{% set cover_image = 'library/photos/security-workstation.jpg' %}
+      {% elif guide.category in ['Identity', 'Application Security'] %}{% set cover_image = 'library/photos/coding-professional.jpg' %}
+      {% else %}{% set cover_image = 'library/photos/cybersecurity-studies.jpg' %}{% endif %}
+    {% endif %}
     <article class="library-book-card" data-library-book data-category="{{ guide.category|lower }}" data-plan="{{ guide.plan }}" data-search="{{ guide.title }} {{ guide.category }} {{ guide.level }} {{ guide.description }}">
       <div class="library-book-cover">
-        <img src="{{ url_for('static', filename=guide.image) }}" alt="" aria-hidden="true" loading="lazy">
+        <img src="{{ url_for('static', filename=cover_image) }}" alt="" aria-hidden="true" loading="lazy" decoding="async">
         <span class="library-cover-brand">CYBERLORD <small>CYBERSECURITY LIBRARY</small></span>
         <span class="library-cover-title">{{ guide.title }}</span>
         <span class="library-cover-topic">{{ guide.category }}</span>

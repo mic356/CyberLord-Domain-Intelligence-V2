@@ -322,31 +322,31 @@ AI = [
 ]
 
 _BOOKS = [
-    ("complete-cybersecurity-handbook", "The Complete Cybersecurity Handbook", "Complete Reference", "Beginner to Advanced", 2, "A broad, self-contained reference bringing the full Academy curriculum together with the specialist library volumes.", "course-career.jpg", []),
-    ("security-foundations", "Cybersecurity Foundations and Risk Management", "Foundations", "Beginner", 0, "A complete starting point for security principles, risk, governance and asset protection.", "course-foundations.jpg", FOUNDATION),
-    ("account-and-identity-security", "Identity, Authentication and Access Control", "Identity", "Beginner to Intermediate", 0, "Passwords, MFA, federation, authorization, sessions and practical access governance.", "course-foundations.jpg", IDENTITY),
-    ("network-security-basics", "Networking and Defensive Architecture", "Networks", "Beginner to Intermediate", 0, "Network fundamentals, firewalls, segmentation, monitoring and safe troubleshooting.", "course-network.jpg", NETWORKS),
-    ("cryptography-in-practice", "Applied Cryptography and Key Management", "Cryptography", "Intermediate", 1, "Understand cryptographic building blocks, TLS, password storage and key lifecycle decisions.", "course-webapp.jpg", CRYPTO),
-    ("web-application-security", "Secure Software and Web Application Security", "Application Security", "Intermediate to Advanced", 1, "Threat modeling, secure development and detailed defenses for common application weaknesses.", "course-webapp.jpg", APPSEC),
-    ("incident-response-primer", "Security Operations and Incident Response", "Security Operations", "Intermediate", 1, "Detection, SIEM, investigation, containment, recovery and digital evidence practices.", "course-forensics.jpg", OPS + RESPONSE[:1]),
-    ("digital-forensics-fundamentals", "Digital Forensics and Evidence Handling", "Forensics", "Advanced", 2, "A rigorous, practical guide to authorization, preservation, analysis and reporting.", "course-forensics.jpg", FORENSICS),
-    ("cloud-security-architecture", "Cloud Security and Workload Protection", "Cloud Security", "Intermediate to Advanced", 2, "Shared responsibility, identity, configuration, workloads, recovery and resilience.", "course-network.jpg", CLOUD),
-    ("data-protection-continuity", "Data Protection, Privacy and Resilience", "Data Protection", "Intermediate", 1, "Data lifecycle safeguards, privacy engineering, backups and continuity planning.", "course-email.jpg", DATA),
-    ("social-engineering-defense", "Human Risk, Phishing and Fraud Defense", "Human Security", "Beginner to Advanced", 0, "Understand modern impersonation and build humane, effective organization-wide defenses.", "course-email.jpg", HUMAN),
-    ("third-party-supply-chain-security", "Supply Chain, Third-Party Risk and Assurance", "Governance", "Advanced", 2, "Assess supplier dependencies, software integrity, audit evidence and exit readiness.", "course-network.jpg", GOVERNANCE),
-    ("ethical-security-testing", "Authorized Security Testing and Professional Reporting", "Security Testing", "Advanced", 2, "Plan safe assessments, validate findings and produce credible remediation-focused reports.", "course-career.jpg", CAREER),
-    ("ai-security-essentials", "AI Security, Automation and Emerging Threats", "Emerging Technology", "Advanced", 2, "Secure AI data flows, prompt boundaries, tool-using systems and emerging abuse patterns.", "course-career.jpg", AI),
+    ("complete-cybersecurity-handbook", "The Complete Cybersecurity Handbook", "Complete Reference", "Beginner to Advanced", 2, "A comprehensive, self-contained reference to the Academy curriculum and its core cybersecurity disciplines.", "library/photos/technical-bookshelf.jpg", []),
+    ("security-foundations", "Cybersecurity Foundations and Risk Management", "Foundations", "Beginner", 0, "Build a confident foundation in security principles, risk assessment, governance and asset protection.", "library/photos/cybersecurity-studies.jpg", FOUNDATION),
+    ("account-and-identity-security", "Identity, Authentication and Access Control", "Identity", "Beginner to Intermediate", 0, "Explore authentication, identity lifecycle, authorization, secure sessions and practical access governance.", "library/photos/coding-professional.jpg", IDENTITY),
+    ("network-security-basics", "Networking and Defensive Architecture", "Networks", "Beginner to Intermediate", 0, "Learn network fundamentals, segmentation, firewalls, monitoring and sound troubleshooting practice.", "library/photos/data-center.jpg", NETWORKS),
+    ("cryptography-in-practice", "Applied Cryptography and Key Management", "Cryptography", "Intermediate", 1, "Understand encryption, TLS, password storage and the decisions that keep cryptographic keys protected.", "library/photos/code-screen.jpg", CRYPTO),
+    ("web-application-security", "Secure Software and Web Application Security", "Application Security", "Intermediate to Advanced", 1, "Apply threat modeling and secure development principles to common web application risks and defenses.", "library/photos/coding-professional.jpg", APPSEC),
+    ("incident-response-primer", "Security Operations and Incident Response", "Security Operations", "Intermediate", 1, "A structured guide to detection, investigation, containment, recovery and coordinated incident response.", "library/photos/security-workstation.jpg", OPS + RESPONSE[:1]),
+    ("digital-forensics-fundamentals", "Digital Forensics and Evidence Handling", "Forensics", "Advanced", 2, "Learn disciplined evidence preservation, authorized analysis, documentation and professional reporting.", "library/photos/security-workstation.jpg", FORENSICS),
+    ("cloud-security-architecture", "Cloud Security and Workload Protection", "Cloud Security", "Intermediate to Advanced", 2, "Protect cloud environments through clear responsibility, strong identity, secure configuration and tested recovery.", "library/photos/data-center.jpg", CLOUD),
+    ("data-protection-continuity", "Data Protection, Privacy and Resilience", "Data Protection", "Intermediate", 1, "Plan responsible data handling, privacy safeguards, resilient backups and business continuity.", "library/photos/technical-bookshelf.jpg", DATA),
+    ("social-engineering-defense", "Human Risk, Phishing and Fraud Defense", "Human Security", "Beginner to Advanced", 0, "Recognize impersonation and fraud, then build clear, respectful and effective organization-wide defenses.", "library/photos/cybersecurity-studies.jpg", HUMAN),
+    ("third-party-supply-chain-security", "Supply Chain, Third-Party Risk and Assurance", "Governance", "Advanced", 2, "Assess supplier dependencies, software integrity, assurance evidence and responsible exit readiness.", "library/photos/data-center.jpg", GOVERNANCE),
+    ("ethical-security-testing", "Authorized Security Testing and Professional Reporting", "Security Testing", "Advanced", 2, "Plan safe, authorized assessments, validate findings and deliver clear remediation-focused reports.", "library/photos/code-screen.jpg", CAREER),
+    ("ai-security-essentials", "AI Security, Automation and Emerging Threats", "Emerging Technology", "Advanced", 2, "Examine AI data boundaries, prompt injection, tool permissions and emerging security risks.", "library/photos/security-workstation.jpg", AI),
 ]
 
 # Downloadable editions of every existing Academy course make the library a true
 # bookshelf while keeping interactive practice and assessments on the website.
 _COURSE_BOOKS = [
-    ("course-foundations", "academy-cybersecurity-foundations", "Cybersecurity Foundations: Complete Course Book", "Foundations", 0, "The complete written Academy course on security fundamentals, networks, tools and professional reporting.", "course-foundations.jpg"),
-    ("course-webapp", "academy-web-application-security", "Web Application Security: Complete Course Book", "Application Security", 1, "The Academy's written course on common web weaknesses, secure review and practical defensive design.", "course-webapp.jpg"),
-    ("course-network", "academy-network-security", "Network Security: Complete Course Book", "Networks", 1, "The complete written Academy course on network protocols, controls, telemetry and detection.", "course-network.jpg"),
-    ("course-email", "academy-email-phishing-defense", "Email and Phishing Defense: Complete Course Book", "Email Security", 0, "A self-contained course on email authentication, phishing, impersonation and human-centered defense.", "course-email.jpg"),
-    ("course-forensics", "academy-digital-forensics-incident-response", "Digital Forensics and Incident Response: Complete Course Book", "Forensics", 1, "A complete course book on incident handling, evidence and the first hours of response.", "course-forensics.jpg"),
-    ("course-career", "academy-security-career-path", "Cybersecurity Career and Professional Practice", "Career Development", 0, "A practical written guide to security roles, responsible practice, professional reporting and career development.", "course-career.jpg"),
+    ("course-foundations", "academy-cybersecurity-foundations", "Cybersecurity Foundations: Complete Course Book", "Foundations", 0, "A clear, structured introduction to security fundamentals, networks, tools and professional practice.", "library/photos/cybersecurity-studies.jpg"),
+    ("course-webapp", "academy-web-application-security", "Web Application Security: Complete Course Book", "Application Security", 1, "A focused course on common web risks, secure review and practical defensive design.", "library/photos/coding-professional.jpg"),
+    ("course-network", "academy-network-security", "Network Security: Complete Course Book", "Networks", 1, "A structured guide to network protocols, defensive controls, telemetry and detection.", "library/photos/data-center.jpg"),
+    ("course-email", "academy-email-phishing-defense", "Email and Phishing Defense: Complete Course Book", "Email Security", 0, "A self-contained study of email authentication, phishing, impersonation and human-centered defense.", "library/photos/cybersecurity-studies.jpg"),
+    ("course-forensics", "academy-digital-forensics-incident-response", "Digital Forensics and Incident Response: Complete Course Book", "Forensics", 1, "A practical course in incident handling, evidence integrity and coordinated response.", "library/photos/security-workstation.jpg"),
+    ("course-career", "academy-security-career-path", "Cybersecurity Career and Professional Practice", "Career Development", 0, "Explore security roles, responsible practice, professional reporting and career development.", "library/photos/technical-bookshelf.jpg"),
 ]
 
 for course_slug, guide_id, title, category, plan, description, image in _COURSE_BOOKS:
@@ -358,7 +358,7 @@ for course_slug, guide_id, title, category, plan, description, image in _COURSE_
             chapters.append({"title": lesson["title"], "sections": content,
                              "key_points": lesson.get("objectives", []), "lab": "",
                              "questions": []})
-    _BOOKS.append((guide_id, title, category, "Structured course volume", plan, description, image, chapters))
+    _BOOKS.append((guide_id, title, category, "Complete Course", plan, description, image, chapters))
 
 # The integrated professional handbook is the complete written lesson catalogue.
 handbook_chapters = []
