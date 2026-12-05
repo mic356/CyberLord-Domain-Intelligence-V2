@@ -13,6 +13,8 @@ import phonenumbers.carrier
 import phonenumbers.timezone
 from flask import Flask, render_template, request, redirect, url_for, flash, session, jsonify, send_file, abort
 from flask_sqlalchemy import SQLAlchemy
+from authlib.integrations.base_client.errors import OAuthError
+from authlib.integrations.flask_client import OAuth
 from sqlalchemy import or_
 from sqlalchemy.exc import SQLAlchemyError
 from flask_login import LoginManager, UserMixin, login_user, login_required, logout_user, current_user
@@ -313,6 +315,10 @@ def enforce_csrf():
     ):
         return None
 
+    # Apple posts the OIDC response cross-site; Authlib validates its state.
+    if request.path == "/auth/apple/callback":
+        return None
+
     supplied = (
         request.headers.get("X-CSRF-Token")
         or request.headers.get("X-CSRFToken")
@@ -353,6 +359,22 @@ db = SQLAlchemy(app)
 
 login_manager = LoginManager(app)
 login_manager.login_view = "login"
+oauth = OAuth(app)
+oauth.register(
+    name="google", client_id=os.getenv("GOOGLE_CLIENT_ID"), client_secret=os.getenv("GOOGLE_CLIENT_SECRET"),
+    server_metadata_url="https://accounts.google.com/.well-known/openid-configuration",
+    client_kwargs={"scope": "openid email profile"},
+)
+oauth.register(
+    name="microsoft", client_id=os.getenv("MICROSOFT_CLIENT_ID"), client_secret=os.getenv("MICROSOFT_CLIENT_SECRET"),
+    server_metadata_url="https://login.microsoftonline.com/common/v2.0/.well-known/openid-configuration",
+    client_kwargs={"scope": "openid email profile"},
+)
+oauth.register(
+    name="apple", client_id=os.getenv("APPLE_CLIENT_ID"), client_secret=os.getenv("APPLE_CLIENT_SECRET"),
+    server_metadata_url="https://appleid.apple.com/.well-known/openid-configuration",
+    client_kwargs={"scope": "openid email name", "response_mode": "form_post"},
+)
 serializer = URLSafeTimedSerializer(app.config["SECRET_KEY"])
 
 # Fixed prices agreed for launch. NGN prices are fixed rather than live FX conversions.
@@ -405,6 +427,7 @@ TOOL_PHOTOS = {
 class User(UserMixin, db.Model):
     id = db.Column(db.Integer, primary_key=True)
     email = db.Column(db.String(255), unique=True, nullable=False, index=True)
+    full_name = db.Column(db.String(160), nullable=True)
     password_hash = db.Column(db.String(255), nullable=False)
     plan = db.Column(db.String(20), default="free", nullable=False)
     plan_expires_at = db.Column(db.DateTime)
@@ -1455,17 +1478,78 @@ def contact():
 @rate_limit("register")
 def register():
     if request.method == "POST":
+        full_name = form_str("full_name", 160)
         email = form_str("email", 254).lower()
         password = form_str("password", 128)
-        if len(email) > 254 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email) or len(password) < 10:
-            flash("Enter a valid email and a password of at least 10 characters.", "error")
+        if not full_name or len(full_name) > 160 or len(email) > 254 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email) or len(password) < 10:
+            flash("Enter your full name, a valid email and a password of at least 10 characters.", "error")
         elif User.query.filter_by(email=email).first():
             flash("An account with that email already exists.", "error")
         else:
-            user = User(email=email); user.set_password(password)
+            user = User(email=email, full_name=full_name); user.set_password(password)
             db.session.add(user); db.session.commit()
             login_user(user); return redirect(url_for("dashboard"))
     return render_template("auth.html", mode="register")
+
+
+@app.route("/auth/<provider>")
+def oauth_login(provider):
+    if provider not in ("google", "microsoft", "apple"):
+        abort(404)
+    client = oauth.create_client(provider)
+    client_id = os.getenv({"google": "GOOGLE_CLIENT_ID", "microsoft": "MICROSOFT_CLIENT_ID", "apple": "APPLE_CLIENT_ID"}[provider], "").strip()
+    client_secret = os.getenv({"google": "GOOGLE_CLIENT_SECRET", "microsoft": "MICROSOFT_CLIENT_SECRET", "apple": "APPLE_CLIENT_SECRET"}[provider], "").strip()
+    if not client_id or not client_secret:
+        flash(f"{provider.title()} sign-in is not configured yet. Use email and password or contact the site administrator.", "error")
+        return redirect(url_for("login"))
+    redirect_uri = os.getenv(f"{provider.upper()}_REDIRECT_URI", "").strip() or url_for("oauth_callback", provider=provider, _external=True)
+    session["oauth_provider"] = provider
+    return client.authorize_redirect(redirect_uri)
+
+
+@app.route("/auth/<provider>/callback", methods=["GET", "POST"])
+def oauth_callback(provider):
+    if provider not in ("google", "microsoft", "apple") or session.get("oauth_provider") != provider:
+        abort(400)
+    if request.method == "POST" and provider != "apple":
+        abort(405)
+    if request.method == "GET" and provider == "apple":
+        abort(405)
+    session.pop("oauth_provider", None)
+    client = oauth.create_client(provider)
+    if not os.getenv({"google": "GOOGLE_CLIENT_ID", "microsoft": "MICROSOFT_CLIENT_ID", "apple": "APPLE_CLIENT_ID"}[provider], "").strip():
+        flash("This sign-in provider is not configured yet.", "error")
+        return redirect(url_for("login"))
+    try:
+        token = client.authorize_access_token()
+        info = token.get("userinfo") or client.userinfo()
+        email = str(info.get("email") or "").strip().lower()
+        email_verified = info.get("email_verified")
+        if provider == "microsoft":
+            email_verified = True  # Microsoft v2 ID tokens do not expose this OIDC claim.
+        if not email or email_verified is False:
+            flash("The provider did not return a verified email address. Try email sign-in or another provider.", "error")
+            return redirect(url_for("login"))
+        user = User.query.filter_by(email=email).first()
+        if not user:
+            full_name = str(info.get("name") or "").strip()[:160] or None
+            user = User(email=email, full_name=full_name)
+            user.set_password(secrets.token_urlsafe(48))
+            db.session.add(user)
+            db.session.commit()
+        elif not user.full_name and info.get("name"):
+            user.full_name = str(info.get("name")).strip()[:160]
+            db.session.commit()
+        login_user(user)
+        return redirect(url_for("dashboard"))
+    except OAuthError:
+        app.logger.info("OAuth authorization failed for provider %s", provider)
+        flash(f"{provider.title()} sign-in was cancelled or rejected. Please try again.", "error")
+        return redirect(url_for("login"))
+    except Exception:
+        app.logger.exception("OAuth sign-in failed for provider %s", provider)
+        flash(f"{provider.title()} sign-in could not be completed. Please try again or use email sign-in.", "error")
+        return redirect(url_for("login"))
 
 
 @app.route("/login", methods=["GET","POST"])
@@ -1474,6 +1558,7 @@ def login():
     if request.method == "POST":
         email = form_str("email", 254).lower()
         password = form_str("password", 128)
+        remember = request.form.get("remember") == "on"
         # Existence check and password check both land on the same path, and
         # the dummy hash burn for unknown accounts keeps both timings close,
         # so attackers cannot tell which case failed. One message for every
@@ -1484,7 +1569,7 @@ def login():
         if not ok and not user:
             check_password_hash("pbkdf2:sha256:600000", password)
         if ok:
-            login_user(user)
+            login_user(user, remember=remember, duration=timedelta(days=30) if remember else None)
             # Per-user memory: stamp this visit so Cyber can greet a
             # returning user and knows when they last came back.
             try:
@@ -5510,6 +5595,8 @@ with app.app_context():
             conn.execute(text('ALTER TABLE "user" ADD COLUMN plan_expires_at TIMESTAMP NULL'))
         if "tutor_pro_expires_at" not in user_cols:
             conn.execute(text('ALTER TABLE "user" ADD COLUMN tutor_pro_expires_at TIMESTAMP NULL'))
+        if "full_name" not in user_cols:
+            conn.execute(text('ALTER TABLE "user" ADD COLUMN full_name VARCHAR(160) NULL'))
         for name, definition in [("currency", "VARCHAR(10) NOT NULL DEFAULT 'NGN'"), ("network", "VARCHAR(20) NULL"), ("tx_hash", "VARCHAR(140) NULL"), ("expires_at", "TIMESTAMP NULL")]:
             if name not in payment_cols:
                 conn.execute(text(f"ALTER TABLE payment ADD COLUMN {name} {definition}"))

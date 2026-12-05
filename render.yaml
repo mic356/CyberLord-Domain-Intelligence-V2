@@ -11,6 +11,24 @@ services:
         generateValue: true
       - key: CYBERLORD_CSRF_ENABLED
         value: "true"
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: GOOGLE_REDIRECT_URI
+        value: https://cyberlord.name.ng/auth/google/callback
+      - key: MICROSOFT_CLIENT_ID
+        sync: false
+      - key: MICROSOFT_CLIENT_SECRET
+        sync: false
+      - key: MICROSOFT_REDIRECT_URI
+        value: https://cyberlord.name.ng/auth/microsoft/callback
+      - key: APPLE_CLIENT_ID
+        sync: false
+      - key: APPLE_CLIENT_SECRET
+        sync: false
+      - key: APPLE_REDIRECT_URI
+        value: https://cyberlord.name.ng/auth/apple/callback
       - key: DATABASE_URL
         sync: false
       - key: PAYSTACK_SECRET_KEY
