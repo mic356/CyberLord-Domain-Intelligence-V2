@@ -498,3 +498,5 @@
   }
 
 }
+.plan-library-link{display:block;margin-top:12px;color:var(--accent);font-size:.82rem;font-weight:700;text-decoration:none}
+.plan-library-link:hover{text-decoration:underline}
