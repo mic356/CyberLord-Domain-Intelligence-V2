@@ -1,12 +1,21 @@
 {% extends "base.html" %}
 {% block title %}Sign In or Create Account | CyberLord{% endblock %}
 {% block description %}Sign in to CyberLord or create a free account to run domain security checks and save your scan history.{% endblock %}
+{% block page_styles %}<style>
+html[data-theme="dark"] .auth-card{background:#fff;color:#1b2b30;border-color:#e4e8f0}
+html[data-theme="dark"] .auth-card h1,html[data-theme="dark"] .auth-card label{color:#1b2b30}
+html[data-theme="dark"] .auth-card .auth-intro,html[data-theme="dark"] .auth-card .remember-option{color:#64767a}
+html[data-theme="dark"] .auth-card input:not([type=checkbox]){background:#fff;color:#1b2b30;border-color:#d6e0e3}
+@media(max-width:520px){.auth-page{margin-top:16px;padding:0 6px}.auth-card{padding:28px 20px 24px}.provider-list{gap:7px}.provider-button{gap:5px;padding:0 5px;font-size:11px}.provider-mark{width:16px;flex-basis:16px}}
+</style>{% endblock %}
 {% block content %}
-<section class="auth panel">
-  <div class="eyebrow">SECURE ACCESS</div>
+<section class="auth-page">
+<div class="auth-card">
+  <div class="auth-brand-mark" aria-hidden="true">CL</div>
+  <div class="eyebrow">CYBERLORD ACCOUNT</div>
   {% if mode=="register" %}
-    <h1>Create account</h1>
-    <p class="auth-intro">Create your CyberLord account to save your security work.</p>
+    <h1>Create your account</h1>
+    <p class="auth-intro">Save your scans and manage your security workspace.</p>
     <form method="post" action="{{ url_for('register') }}">
       <label>Full name<input name="full_name" type="text" maxlength="160" required autocomplete="name"></label>
       <label>Email<input name="email" type="email" required autocomplete="email"></label>
@@ -16,17 +25,16 @@
     <p class="auth-switch">Already registered? <a href="{{ url_for('login') }}">Sign in</a></p>
   {% elif mode=="login" %}
     <h1>Welcome back</h1>
-    <p class="auth-intro">Sign in to continue to your CyberLord workspace.</p>
+    <p class="auth-intro">Sign in to access your CyberLord security workspace.</p>
     <div class="provider-list" aria-label="Other sign-in options">
       {% for provider in ["Google", "Microsoft", "Apple"] %}
         <a class="provider-button" href="{{ url_for('oauth_login', provider=provider|lower) }}">
           <span class="provider-mark provider-{{ provider|lower }}" aria-hidden="true">{% if provider == "Google" %}G{% elif provider == "Microsoft" %}<span class="ms-mark"><i></i><i></i><i></i><i></i></span>{% else %}●{% endif %}</span>
-          <span>Continue with {{ provider }}</span>
-          <span class="provider-action">Continue</span>
+          <span class="provider-label">{{ provider }}</span>
         </a>
       {% endfor %}
     </div>
-    <div class="auth-divider"><span>or sign in with email</span></div>
+    <div class="auth-divider"><span>Or continue with email</span></div>
     <form method="post" action="{{ url_for('login') }}">
       <label>Email<input name="email" type="email" required autocomplete="email"></label>
       <label>Password<span class="password-control"><input id="login-password" name="password" type="password" required autocomplete="current-password"><button class="password-toggle" type="button" data-password-toggle="login-password" aria-label="Show password" aria-pressed="false">Show</button></span></label>
@@ -35,11 +43,12 @@
     </form>
     <p class="auth-switch"><a href="{{ url_for('forgot_password') }}">Forgot password?</a><span>·</span><a href="{{ url_for('register') }}">Create account</a></p>
   {% elif mode=="forgot" %}
-    <h1>Reset password</h1><p>Enter the email address on your account. If it exists, a reset link will be sent.</p>
+    <h1>Reset your password</h1><p class="auth-intro">Enter your account email. If it exists, we’ll send a secure reset link.</p>
     <form method="post" action="{{ url_for('forgot_password') }}"><label>Email<input name="email" type="email" required></label><button class="btn primary">Send reset link</button></form>
   {% else %}
-    <h1>Choose a new password</h1><form method="post"><label>New password<span class="password-control"><input id="reset-password" name="password" type="password" minlength="10" required autocomplete="new-password"><button class="password-toggle" type="button" data-password-toggle="reset-password" aria-label="Show password" aria-pressed="false">Show</button></span></label><button class="btn primary">Update password</button></form>
+    <h1>Choose a new password</h1><p class="auth-intro">Set a new password for your CyberLord account.</p><form method="post"><label>New password<span class="password-control"><input id="reset-password" name="password" type="password" minlength="10" required autocomplete="new-password"><button class="password-toggle" type="button" data-password-toggle="reset-password" aria-label="Show password" aria-pressed="false">Show</button></span></label><button class="btn primary">Update password</button></form>
   {% endif %}
+</div>
 </section>
 <script>
 document.querySelectorAll("[data-password-toggle]").forEach(function (button) {
