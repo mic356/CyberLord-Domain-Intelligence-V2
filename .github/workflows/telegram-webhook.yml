@@ -1,0 +1,34 @@
+name: Connect CyberLord Telegram Webhook
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  set-telegram-webhook:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Register Telegram webhook on the new domain
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_WEBHOOK_SECRET: ${{ secrets.TELEGRAM_WEBHOOK_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -z "$TELEGRAM_BOT_TOKEN" ]; then
+            echo "Missing GitHub Actions secret: TELEGRAM_BOT_TOKEN"
+            exit 1
+          fi
+          if [ -z "$TELEGRAM_WEBHOOK_SECRET" ]; then
+            echo "Missing GitHub Actions secret: TELEGRAM_WEBHOOK_SECRET"
+            exit 1
+          fi
+
+          response=$(curl --silent --show-error --fail-with-body \
+            --request POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/setWebhook" \
+            --data-urlencode "url=https://cyberlord.com.ng/webhooks/telegram" \
+            --data-urlencode "secret_token=${TELEGRAM_WEBHOOK_SECRET}")
+
+          echo "$response" | python -c 'import json,sys; data=json.load(sys.stdin); print("Telegram response:", data.get("description", "No description")); sys.exit(0 if data.get("ok") is True else 1)'
