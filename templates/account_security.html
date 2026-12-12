@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Account security | CyberLord{% endblock %}
+{% block content %}
+<section class="panel" style="max-width:900px;margin:32px auto;padding:28px">
+  <div class="eyebrow">ACCOUNT PROTECTION</div><h1>Security settings</h1>
+  <p class="muted">Manage two-factor authentication and active CyberLord sessions.</p>
+  <h2>Two-factor authentication</h2>
+  {% if current_user.totp_enabled %}
+    <p>Authenticator-app protection is enabled.</p>
+    <form method="post" action="{{ url_for('two_factor_disable') }}">
+      <label>Current password<input type="password" name="password" required autocomplete="current-password"></label>
+      <label>Authenticator code<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code"></label>
+      <button class="btn" type="submit">Disable 2FA</button>
+    </form>
+  {% else %}
+    <p>Use an authenticator app such as Google Authenticator, Microsoft Authenticator or 1Password.</p>
+    <form method="post" action="{{ url_for('two_factor_setup') }}"><button class="btn primary" type="submit">Set up authenticator</button></form>
+  {% endif %}
+  <hr><h2>Active sessions</h2>
+  {% if auth_sessions %}
+    {% for item in auth_sessions %}
+      <div class="panel" style="margin:12px 0;padding:14px">
+        <strong>{{ item.user_agent or "Unknown browser" }}</strong>
+        <p class="muted">IP hint: {{ item.ip_hint }} · Last active: {{ item.last_seen_at }}</p>
+        <form method="post" action="{{ url_for('revoke_auth_session', session_id=item.id) }}"><button class="btn" type="submit">Sign out this session</button></form>
+      </div>
+    {% endfor %}
+  {% else %}<p class="muted">No tracked sessions yet.</p>{% endif %}
+  <form method="post" action="{{ url_for('revoke_all_auth_sessions') }}"><button class="btn" type="submit">Sign out all tracked sessions</button></form>
+</section>
+{% endblock %}

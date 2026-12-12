@@ -19,7 +19,7 @@ html[data-theme="dark"] .auth-card input:not([type=checkbox]){background:#fff;co
     <form method="post" action="{{ url_for('register') }}">
       <label>Full name<input name="full_name" type="text" maxlength="160" required autocomplete="name"></label>
       <label>Email<input name="email" type="email" required autocomplete="email"></label>
-      <label>Password<span class="password-control"><input id="register-password" name="password" type="password" minlength="10" required autocomplete="new-password"><button class="password-toggle" type="button" data-password-toggle="register-password" aria-label="Show password" aria-pressed="false">Show</button></span></label>
+      <label>Password<span class="password-control"><input id="register-password" name="password" type="password" minlength="12" required autocomplete="new-password"><button class="password-toggle" type="button" data-password-toggle="register-password" aria-label="Show password" aria-pressed="false">Show</button></span></label>
       <button class="btn primary">Create account</button>
     </form>
     <p class="auth-switch">Already registered? <a href="{{ url_for('login') }}">Sign in</a></p>
@@ -41,12 +41,15 @@ html[data-theme="dark"] .auth-card input:not([type=checkbox]){background:#fff;co
       <label class="remember-option"><input type="checkbox" name="remember" value="on"><span>Remember me</span></label>
       <button class="btn primary">Sign in</button>
     </form>
-    <p class="auth-switch"><a href="{{ url_for('forgot_password') }}">Forgot password?</a><span>·</span><a href="{{ url_for('register') }}">Create account</a></p>
+    <p class="auth-switch"><a href="{{ url_for('forgot_password') }}">Forgot password?</a><span>·</span><a href="{{ url_for('resend_verification') }}">Resend verification</a><span>·</span><a href="{{ url_for('register') }}">Create account</a></p>
+  {% elif mode=="resend_verification" %}
+    <h1>Verify your email</h1><p class="auth-intro">Enter your account email and we’ll send a fresh verification link if needed.</p>
+    <form method="post" action="{{ url_for('resend_verification') }}"><label>Email<input name="email" type="email" required autocomplete="email"></label><button class="btn primary">Send verification link</button></form>
   {% elif mode=="forgot" %}
     <h1>Reset your password</h1><p class="auth-intro">Enter your account email. If it exists, we’ll send a secure reset link.</p>
     <form method="post" action="{{ url_for('forgot_password') }}"><label>Email<input name="email" type="email" required></label><button class="btn primary">Send reset link</button></form>
   {% else %}
-    <h1>Choose a new password</h1><p class="auth-intro">Set a new password for your CyberLord account.</p><form method="post"><label>New password<span class="password-control"><input id="reset-password" name="password" type="password" minlength="10" required autocomplete="new-password"><button class="password-toggle" type="button" data-password-toggle="reset-password" aria-label="Show password" aria-pressed="false">Show</button></span></label><button class="btn primary">Update password</button></form>
+    <h1>Choose a new password</h1><p class="auth-intro">Set a new password for your CyberLord account.</p><form method="post"><label>New password<span class="password-control"><input id="reset-password" name="password" type="password" minlength="12" required autocomplete="new-password"><button class="password-toggle" type="button" data-password-toggle="reset-password" aria-label="Show password" aria-pressed="false">Show</button></span></label><label>Confirm new password<input name="confirm_password" type="password" minlength="12" required autocomplete="new-password"></label><button class="btn primary">Update password</button></form>
   {% endif %}
 </div>
 </section>

@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}Set up two-factor authentication | CyberLord{% endblock %}
+{% block content %}
+<section class="panel" style="max-width:720px;margin:32px auto;padding:28px">
+<h1>Set up authenticator</h1><p>In your authenticator app, add a new account using this setup key. Keep the key private.</p>
+<p><strong>Account:</strong> {{ current_user.email }}</p><p><strong>Setup key:</strong> <code>{{ secret }}</code></p>
+<p><a href="{{ provisioning_uri }}">Open authenticator app (if supported)</a></p>
+<form method="post" action="{{ url_for('two_factor_enable') }}"><label>Enter the six-digit code from your app<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required autocomplete="one-time-code"></label><button class="btn primary" type="submit">Verify and enable 2FA</button></form>
+<p class="muted">Do not share your setup key. Save the recovery codes shown after enabling 2FA.</p>
+</section>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}Save recovery codes | CyberLord{% endblock %}
+{% block content %}
+<section class="panel" style="max-width:720px;margin:32px auto;padding:28px">
+<h1>Save your recovery codes</h1><p>Each code can be used once if you lose access to your authenticator. Store them somewhere private. They will not be shown again.</p>
+<ul>{% for code in recovery_codes %}<li><code>{{ code }}</code></li>{% endfor %}</ul>
+<a class="btn primary" href="{{ url_for('account_security') }}">I've saved my codes</a>
+</section>
+{% endblock %}
