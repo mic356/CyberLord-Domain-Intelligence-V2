@@ -72,7 +72,7 @@ The OPay and Union Bank payment forms accept an optional JPG, PNG, WEBP or PDF r
 
 ## WhatsApp production configuration
 
-The WhatsApp Cloud API webhook is available at `https://cyberlord.name.ng/webhooks/whatsapp`. Configure the Meta app's webhook subscription for the `messages` field and set these Render environment variables: `WHATSAPP_VERIFY_TOKEN` (a random value you choose), `WHATSAPP_APP_SECRET` (Meta app secret, used to validate `X-Hub-Signature-256`), `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, and optionally `WHATSAPP_API_VERSION` (defaults to `v26.0`). The webhook rejects POST requests if `WHATSAPP_APP_SECRET` is absent. WhatsApp will not work until a Meta WhatsApp Business Cloud API number and credentials are configured and Meta verifies the callback.
+The WhatsApp Cloud API webhook is available at `https://cyberlord.com.ng/webhooks/whatsapp`. Configure the Meta app's webhook subscription for the `messages` field and set these Render environment variables: `WHATSAPP_VERIFY_TOKEN` (a random value you choose), `WHATSAPP_APP_SECRET` (Meta app secret, used to validate `X-Hub-Signature-256`), `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, and optionally `WHATSAPP_API_VERSION` (defaults to `v26.0`). The webhook rejects POST requests if `WHATSAPP_APP_SECRET` is absent. WhatsApp will not work until a Meta WhatsApp Business Cloud API number and credentials are configured and Meta verifies the callback.
 
 Keep all bot tokens and app secrets in Render Environment. Never put them in source code or share them in chat.
 

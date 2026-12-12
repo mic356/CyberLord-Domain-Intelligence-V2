@@ -155,8 +155,8 @@ See `ARTIFICIAL_BRAIN_GUIDE.md` for the brain architecture, private knowledge co
 
 ## Public founder profile and search discovery
 
-- Public founder profile: https://cyberlord.name.ng/founder
+- Public founder profile: https://cyberlord.com.ng/founder
 - The page identifies Ogbonna Michael Chinedu as Founder and Chief Executive Officer of CyberLord Domain Intelligence.
 - Person and Organization JSON-LD connect the founder profile to the site's existing organization identity.
 - The founder URL is included in the XML sitemap and linked from the global footer.
-- After deployment, submit `https://cyberlord.name.ng/sitemap.xml` in Google Search Console and Bing Webmaster Tools, then request indexing for `/founder`. Indexing and AI recognition are not guaranteed.
+- After deployment, submit `https://cyberlord.com.ng/sitemap.xml` in Google Search Console and Bing Webmaster Tools, then request indexing for `/founder`. Indexing and AI recognition are not guaranteed.

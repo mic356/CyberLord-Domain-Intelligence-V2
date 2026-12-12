@@ -24,7 +24,7 @@ you can do, because it needs your Google and Microsoft accounts.
 1. Go to https://search.google.com/search-console and sign in with
    michaelelvistito@gmail.com (or whichever Google account you control).
 2. Click "Add property", choose "URL-prefix", and enter
-   `https://cyberlord.name.ng/`
+   `https://cyberlord.com.ng/`
 3. Google gives you a verification method. Easiest is "HTML tag".
    Copy the `content="..."` value.
 
@@ -32,7 +32,7 @@ you can do, because it needs your Google and Microsoft accounts.
 
 1. Go to https://www.bing.com/webmasters and sign in with a Microsoft
    account.
-2. Click "Add a site" and enter `https://cyberlord.name.ng`
+2. Click "Add a site" and enter `https://cyberlord.com.ng`
 3. Bing will offer verification by HTML meta tag. Copy the content value.
 
 ## Where to paste the verification meta tag
@@ -59,7 +59,7 @@ Google Search Console:
 
 1. In the left menu click "Sitemaps".
 2. In "Add a new sitemap", enter `sitemap.xml` and press Submit.
-3. Google will fetch `https://cyberlord.name.ng/sitemap.xml` and list the
+3. Google will fetch `https://cyberlord.com.ng/sitemap.xml` and list the
    URLs it found. This is the correct URL; do not paste the full address
    again.
 
@@ -67,14 +67,14 @@ Bing Webmaster Tools:
 
 1. In the left menu click "Sitemaps" (or "Sitemap" under your site).
 2. Click "Add a Sitemap" and enter
-   `https://cyberlord.name.ng/sitemap.xml`
+   `https://cyberlord.com.ng/sitemap.xml`
 3. Bing will fetch and count the URLs. Changes are usually picked up
    within a day or two.
 
 ## How to request indexing of the new guides
 
 Optionally, in Google Search Console use the URL Inspection tool on
-`https://cyberlord.name.ng/faq` and the three guide URLs, then click
+`https://cyberlord.com.ng/faq` and the three guide URLs, then click
 "Request indexing". It is not required, since the sitemap does the job,
 but it can shave days off first discovery for brand-new pages.
 

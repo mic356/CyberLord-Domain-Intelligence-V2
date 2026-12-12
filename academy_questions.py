@@ -666,7 +666,7 @@ ACADEMY_LESSONS = [
   'objectives': ['Read an HTTP request and response',
                  'Explain status codes 200, 301, 401, 403, 404',
                  'Verify HSTS and CSP on a real site'],
-  'exercise': 'Run `curl -sI https://cyberlord.name.ng` and note the status, Strict-Transport-Security and '
+  'exercise': 'Run `curl -sI https://cyberlord.com.ng` and note the status, Strict-Transport-Security and '
               'Content-Security-Policy headers. Curl the http version and confirm it redirects to https. '
               'Write one line per finding.'},
 {'slug': 'cve-triage',

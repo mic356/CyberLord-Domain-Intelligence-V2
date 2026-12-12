@@ -304,6 +304,16 @@ app.jinja_env.globals["csrf_token"] = csrf_token
 
 
 @app.before_request
+def redirect_legacy_domain():
+    """Permanently redirect the former public domain to the official CyberLord domain."""
+    if request.host.split(":", 1)[0].lower() == "cyberlord.name.ng" and request.method in ("GET", "HEAD"):
+        destination = "https://cyberlord.com.ng" + request.full_path
+        if destination.endswith("?"):
+            destination = destination[:-1]
+        return redirect(destination, code=301)
+
+
+@app.before_request
 def enforce_csrf():
     csrf_token()
     if os.getenv("CYBERLORD_CSRF_ENABLED", "true").lower() in ("0", "false", "no"):
@@ -1415,18 +1425,18 @@ def pricing():
     return render_template("pricing.html", paystack_live_ready=paystack_live_ready())
 
 SEO_PUBLIC_PAGES = [
-    ("index", "https://cyberlord.name.ng/", "1.0", "daily"),
-    ("about", "https://cyberlord.name.ng/about", "0.8", "monthly"),
-    ("founder", "https://cyberlord.name.ng/founder", "0.8", "monthly"),
-    ("pricing", "https://cyberlord.name.ng/pricing", "0.8", "monthly"),
-    ("faq", "https://cyberlord.name.ng/faq", "0.9", "weekly"),
-    ("guide_email_compromised", "https://cyberlord.name.ng/guides/check-if-email-is-compromised", "0.9", "weekly"),
-    ("guide_website_security", "https://cyberlord.name.ng/guides/website-security-check", "0.9", "weekly"),
-    ("guide_spf_dmarc", "https://cyberlord.name.ng/guides/spf-dmarc-setup", "0.9", "weekly"),
-    ("privacy", "https://cyberlord.name.ng/privacy", "0.5", "monthly"),
-    ("terms", "https://cyberlord.name.ng/terms", "0.5", "monthly"),
-    ("refund_policy", "https://cyberlord.name.ng/refund-policy", "0.5", "monthly"),
-    ("contact", "https://cyberlord.name.ng/contact", "0.6", "monthly"),
+    ("index", "https://cyberlord.com.ng/", "1.0", "daily"),
+    ("about", "https://cyberlord.com.ng/about", "0.8", "monthly"),
+    ("founder", "https://cyberlord.com.ng/founder", "0.8", "monthly"),
+    ("pricing", "https://cyberlord.com.ng/pricing", "0.8", "monthly"),
+    ("faq", "https://cyberlord.com.ng/faq", "0.9", "weekly"),
+    ("guide_email_compromised", "https://cyberlord.com.ng/guides/check-if-email-is-compromised", "0.9", "weekly"),
+    ("guide_website_security", "https://cyberlord.com.ng/guides/website-security-check", "0.9", "weekly"),
+    ("guide_spf_dmarc", "https://cyberlord.com.ng/guides/spf-dmarc-setup", "0.9", "weekly"),
+    ("privacy", "https://cyberlord.com.ng/privacy", "0.5", "monthly"),
+    ("terms", "https://cyberlord.com.ng/terms", "0.5", "monthly"),
+    ("refund_policy", "https://cyberlord.com.ng/refund-policy", "0.5", "monthly"),
+    ("contact", "https://cyberlord.com.ng/contact", "0.6", "monthly"),
 ]
 
 @app.route("/faq")
@@ -1460,7 +1470,7 @@ def google_search_console_verification():
 
 @app.route("/robots.txt")
 def robots():
-    return app.response_class("User-agent: *\nAllow: /\nDisallow: /dashboard\nDisallow: /academy\nDisallow: /admin\nDisallow: /api/\nDisallow: /scan/\nDisallow: /history/\nDisallow: /payment/\nDisallow: /monitoring\nDisallow: /advanced-intelligence\nDisallow: /security-centre\nDisallow: /interaction-board\n\nSitemap: https://cyberlord.name.ng/sitemap.xml\n", mimetype="text/plain")
+    return app.response_class("User-agent: *\nAllow: /\nDisallow: /dashboard\nDisallow: /academy\nDisallow: /admin\nDisallow: /api/\nDisallow: /scan/\nDisallow: /history/\nDisallow: /payment/\nDisallow: /monitoring\nDisallow: /advanced-intelligence\nDisallow: /security-centre\nDisallow: /interaction-board\n\nSitemap: https://cyberlord.com.ng/sitemap.xml\n", mimetype="text/plain")
 
 
 @app.route("/ads.txt")
@@ -3908,7 +3918,7 @@ def _handle_messaging_text(channel, external_id, event_id, text_in):
         persona, reply = _messaging_command(clean, persona)
         row.persona = persona; db.session.commit()
         if persona == "tutor" and not _messaging_account(channel, external_id):
-            return "Academy Tutor requires your signed-in CyberLord account. Open Account → Messaging on cyberlord.name.ng, generate an eight-digit code, then send /link CODE here."
+            return "Academy Tutor requires your signed-in CyberLord account. Open Account → Messaging on cyberlord.com.ng, generate an eight-digit code, then send /link CODE here."
         return reply
     if low in ("/start", "/help", "help"):
         return _messaging_command(clean, persona)[1]
@@ -3923,7 +3933,7 @@ def _handle_messaging_text(channel, external_id, event_id, text_in):
         db.session.commit()
         return _messaging_command(clean, persona)[1]
     if persona == "tutor" and not linked:
-        return "Tutor access requires a linked CyberLord account. Sign in at cyberlord.name.ng, open Account → Messaging, generate a code, then send /link 12345678 here."
+        return "Tutor access requires a linked CyberLord account. Sign in at cyberlord.com.ng, open Account → Messaging, generate a code, then send /link 12345678 here."
     reply, _, _result = _run_messaging_ai(channel, external_id, clean, persona, user_id=user_id)
     return reply
 

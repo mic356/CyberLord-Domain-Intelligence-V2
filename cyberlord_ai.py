@@ -89,7 +89,7 @@ TOPICS = [
 ("what is a password manager", "A PASSWORD MANAGER stores encrypted passwords and can generate strong unique ones for each site. It reduces reuse and phishing risk because you fill credentials inside the app rather than typing them anywhere. Choose a reputable one, protect the master password, and store recovery codes safely."),
 ("what is encryption explained simply", "ENCRYPTION scrambles information so only someone with the key can read it. In transit, TLS (https) encrypts web traffic. At rest, full-disk and database encryption protect stored data. Encryption protects against eavesdropping and theft of devices, but it does not stop phishing, malware on an unlocked device, or someone you willingly give the key to."),
 ("what is https and tls", "HTTPS is HTTP running over TLS. TLS encrypts traffic, authenticates the server using a certificate, and protects integrity in transit. Look for the padlock and a valid certificate, but remember a padlock only proves the connection is encrypted, not that the site is honest or safe. Keep certificates valid and renew them before expiry."),
-("what is dns explained", "DNS (Domain Name System) translates names like cyberlord.name.ng into IP addresses. Records include A/AAAA (addresses), CNAME (alias), MX (mail), TXT (verification and SPF), and NS (name servers). DNS itself is not encrypted by default; DNS-over-HTTPS and DNSSEC add privacy and authenticity in different ways. If a site will not load, DNS is a good place to look first."),
+("what is dns explained", "DNS (Domain Name System) translates names like cyberlord.com.ng into IP addresses. Records include A/AAAA (addresses), CNAME (alias), MX (mail), TXT (verification and SPF), and NS (name servers). DNS itself is not encrypted by default; DNS-over-HTTPS and DNSSEC add privacy and authenticity in different ways. If a site will not load, DNS is a good place to look first."),
 ("what is http vs https", "HTTP sends web traffic unencrypted; HTTPS encrypts it with TLS. On HTTP, anyone on the path can read or modify traffic. On HTTPS, the connection is encrypted and the server is authenticated by certificate. Always prefer HTTPS, and treat a padlock as necessary but not sufficient for trust; phishing sites can have valid certificates too."),
 ("what is an ip address ipv4 ipv6", "An IP address identifies a device or service on a network. IPv4 uses 32 bits (for example 192.168.1.10) and IPv6 uses 128 bits, giving far more addresses and built-in support for modern features. You may see private ranges like 192.168.x.x, 10.x.x.x, and 172.16-31.x.x that are not routable on the public internet."),
 ("what is nat", "NAT (Network Address Translation) lets many private devices share one public IP by rewriting addresses and ports. It is common in home and office routers. NAT helps with address shortage and hides internal structure, but it is not a security boundary by itself. Do not rely on NAT instead of a firewall and patching."),
@@ -207,7 +207,7 @@ GENERAL_CHAT = [
     ("hello there", "Hello there! Good to see you. What is on your mind today?"),
     ("thank you so much", "You are very welcome. Anything else I can help with?"),
     ("are you a robot", "Sort of, I am Cyber, the AI voice of CyberLord, created by Ogbonna Michael Chinedu in a research lab. I always answer in clear English. I can chat, explain things, check the weather and headlines, and even find pictures. What do you need?"),
-    ("who are you", "I am Cyber, the main CyberLord AI, built by Ogbonna Michael Chinedu in a research lab for cyberlord.name.ng. I always answer in clear English. I chat on anything, walk you round the CyberLord site, and point your cyber questions to the Academy tutor. What is on your mind today?"),
+    ("who are you", "I am Cyber, the main CyberLord AI, built by Ogbonna Michael Chinedu in a research lab for cyberlord.com.ng. I always answer in clear English. I chat on anything, walk you round the CyberLord site, and point your cyber questions to the Academy tutor. What is on your mind today?"),
     ("what is your name", "I am Cyber, the main CyberLord AI. Call me Cyber, that is the name. What can I do for you?"),
     ("tell me about yourself", "I am Cyber, the main CyberLord AI, built by Ogbonna Michael Chinedu in a research lab. I always answer in clear English. Ask me anything: general questions, how-tos, the weather, today's headlines, a picture, or about the CyberLord site itself. Cybersecurity lessons belong to the Academy tutor, and I will point you there for those."),
     ("good night", "Good night, sleep well. I will be here whenever you need me."),
@@ -328,7 +328,7 @@ def _toyota_lookup(low):
 # Images: Wikimedia/Wikipedia REST+API (keyless) with real thumbnail URLs.
 # Every collector degrades to an honest "couldn't reach it" line, never a guess.
 
-_LIVE_UA = {"User-Agent": "CyberLord-Assistant/1.0 (https://cyberlord.name.ng)"}
+_LIVE_UA = {"User-Agent": "CyberLord-Assistant/1.0 (https://cyberlord.com.ng)"}
 
 _CITY_COORDS = {
     "lagos": ("Lagos, Nigeria", 6.5244, 3.3792, "Africa/Lagos"),
@@ -563,7 +563,7 @@ def fetch_images(query, limit=4):
         subject = " ".join(words) or "beautiful photo"
         r = None
         for _attempt in range(3):
-            r = requests.get("https://en.wikipedia.org/w/api.php", params={"action":"query","format":"json","generator":"search","gsrsearch":subject,"gsrlimit":6,"prop":"pageimages|info","piprop":"thumbnail","pithumbsize":320,"inprop":"url"}, timeout=8, headers={"User-Agent":"CyberLord-Assistant/1.0 (cyberlord.name.ng)"})
+            r = requests.get("https://en.wikipedia.org/w/api.php", params={"action":"query","format":"json","generator":"search","gsrsearch":subject,"gsrlimit":6,"prop":"pageimages|info","piprop":"thumbnail","pithumbsize":320,"inprop":"url"}, timeout=8, headers={"User-Agent":"CyberLord-Assistant/1.0 (cyberlord.com.ng)"})
             if r.status_code == 200:
                 break
             if r.status_code in (429, 500, 502, 503, 504) and _attempt < 2:
@@ -791,7 +791,7 @@ _SMALL_TALK = {
     "what can you do": "I can talk through CyberLord and its plans and tools, point you to the Academy tutor for cybersecurity lessons, and explain a lot of everyday topics right here. What do you need?",
     "who made you": "I am Cyber, the main CyberLord AI, built by Ogbonna Michael Chinedu in a research lab. I always answer in clear English. I am the voice of the CyberLord dashboard, here to chat, guide, and keep the swagger up. What can I help you with today?",
     "who created you": "I am Cyber, the main CyberLord AI, built by Ogbonna Michael Chinedu in a research lab. I always answer in clear English. I am the voice of the CyberLord dashboard, here to chat, guide, and keep the swagger up. What can I help you with today?",
-    "who are you": "I am Cyber, the main CyberLord AI, created by Ogbonna Michael Chinedu in a research lab for cyberlord.name.ng. I always answer in clear English. I chat on anything, walk you round the CyberLord site, and point your cyber questions to the Academy tutor. What is on your mind today?",
+    "who are you": "I am Cyber, the main CyberLord AI, created by Ogbonna Michael Chinedu in a research lab for cyberlord.com.ng. I always answer in clear English. I chat on anything, walk you round the CyberLord site, and point your cyber questions to the Academy tutor. What is on your mind today?",
     "what is your name": "I am Cyber, the main CyberLord AI. Call me Cyber, that is the name. What can I do for you?",
     "how old are you": "I don't really have an age, I am an AI assistant. What can I help you with?",
     "tell me a joke": "Why did the scarecrow win an award? He was outstanding in his field. Want another one, or shall we get back to something useful?",
@@ -805,7 +805,7 @@ _SMALL_TALK = {
 }
 
 _CYBERLORD_SITE_INFO = (
-    "CyberLord is a domain security toolkit at cyberlord.name.ng. "
+    "CyberLord is a domain security toolkit at cyberlord.com.ng. "
     "It offers domain scans, a deep scan, the CyberLord Academy, an AI tutor, "
     "an interaction board, a security centre, and advanced intelligence. "
     "Plans are Free (NGN 0), Pro (NGN 6,300 for 30 days) and Pro Plus (NGN 12,600 for 30 days). "

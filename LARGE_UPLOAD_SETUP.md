@@ -18,7 +18,7 @@ Use the Backblaze B2 bucket CORS configuration/API to allow only the origins you
 [
   {
     "corsRuleName": "cyberlord-browser-multipart",
-    "allowedOrigins": ["https://cyberlord.name.ng", "https://cyberlord-domain-intelligence.onrender.com"],
+    "allowedOrigins": ["https://cyberlord.com.ng", "https://cyberlord-domain-intelligence.onrender.com"],
     "allowedOperations": ["s3_put", "s3_get", "s3_head"],
     "allowedHeaders": ["*"],
     "exposeHeaders": ["ETag"],

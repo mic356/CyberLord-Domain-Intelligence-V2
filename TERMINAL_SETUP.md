@@ -51,7 +51,7 @@ unreliable. The shipped fallback is the recommended architecture here:
   Render.
 - If a future version swaps in `@webcontainer/api`, it would require document-level
   `Cross-Origin-Embedder-Policy: require-corp` and `Cross-Origin-Opener-Policy: same-origin` on
-  `cyberlord.name.ng`, served without interference by Render, and `crossOriginIsolated` true in the
+  `cyberlord.com.ng`, served without interference by Render, and `crossOriginIsolated` true in the
   browser. On a free Render proxy that is fragile, so it was deliberately not chosen.
 
 ## Fallbacks
