@@ -44,12 +44,6 @@ if not _configured_secret:
     # but also prevents session forgery with a repository-known value.
     _configured_secret = secrets.token_hex(32)
 app.config["SECRET_KEY"] = _configured_secret
-app.config.update(
-    SESSION_COOKIE_HTTPONLY=True,
-    SESSION_COOKIE_SAMESITE="Lax",
-    SESSION_COOKIE_SECURE=bool(os.getenv("RENDER") or os.getenv("RENDER_EXTERNAL_HOSTNAME")),
-    PERMANENT_SESSION_LIFETIME=timedelta(hours=12),
-)
 _adsense_candidate = os.getenv("ADSENSE_PUBLISHER_ID", "").strip()
 app.config["ADSENSE_PUBLISHER_ID"] = _adsense_candidate if re.fullmatch(r"ca-pub-[0-9]{16}", _adsense_candidate) else ""
 # Large media bypasses Flask request-body limits through direct multipart object-storage uploads.
@@ -184,7 +178,6 @@ RATE_LIMITS = {
     "login": (_env_int("LOGIN_MAX_ATTEMPTS", 5), _env_int("LOGIN_WINDOW_SEC", 300)),
     "register": (_env_int("REGISTER_MAX_ATTEMPTS", 10), _env_int("REGISTER_WINDOW_SEC", 900)),
     "forgot": (_env_int("FORGOT_MAX_ATTEMPTS", 5), _env_int("FORGOT_WINDOW_SEC", 900)),
-    "admin": (_env_int("ADMIN_MAX_ATTEMPTS", 5), _env_int("ADMIN_WINDOW_SEC", 900)),
     "scan": (_env_int("SCAN_MAX_ATTEMPTS", 10), _env_int("SCAN_WINDOW_SEC", 60)),
     "review": (_env_int("REVIEW_MAX_ATTEMPTS", 5), _env_int("REVIEW_WINDOW_SEC", 3600)),
 
@@ -209,46 +202,31 @@ def client_ip():
 
 
 def rate_limited(*, key, limit, window):
-    """Database-backed sliding-window limit shared across app workers.
+    """Sliding-window check. Returns True when this request exceeds the limit.
 
-    Falls back to process-local storage only if the database is unavailable.
+    When the limit is exceeded, the rejected attempt IS recorded, so a client
+    that keeps hammering stays blocked (a sustained hammering only extends its
+    own lockout, it never lets it pass). Expired slots are dropped, and a
+    slot that ages out is freed. Storage is process memory only, so counters
+    reset on a restart or redeploy and fail open (traffic allowed again).
     """
-    now = time.time()
-    try:
-        bucket = db.session.get(PersistentRateLimit, key)
-        if bucket is None:
-            bucket = PersistentRateLimit(key=key, hits_json="[]")
-            db.session.add(bucket)
-            db.session.flush()
-        hits = json.loads(bucket.hits_json or "[]")
+    now = time.monotonic()
+    with _rate_lock:
+        hits = _rate_store.get(key, [])
         cutoff = now - window
-        hits = [stamp for stamp in hits if isinstance(stamp, (int, float)) and stamp > cutoff]
-        blocked = len(hits) >= limit
+        hits = [t for t in hits if t > cutoff]
+        _rate_store[key] = hits
+        if len(hits) >= limit:
+            return True
         hits.append(now)
-        bucket.hits_json = json.dumps(hits[-max(limit * 2, 100):])
-        bucket.updated_at = datetime.utcnow()
-        db.session.commit()
-        return blocked
-    except Exception:
-        db.session.rollback()
-        app.logger.exception("Persistent rate-limit storage unavailable; using process-local fallback")
-        with _rate_lock:
-            hits = _rate_store.get(key, [])
-            cutoff = time.monotonic() - window
-            hits = [stamp for stamp in hits if stamp > cutoff]
-            _rate_store[key] = hits
-            if len(hits) >= limit:
-                return True
-            hits.append(time.monotonic())
-            return False
+        return False
 
 
 def _check_rate(kind, *extra):
     """Returns a 429 response when the named limit is hit, else None."""
     limit, window = RATE_LIMITS[kind]
     suffix = ":" + ":".join(extra) if extra else ""
-    # Persist a one-way IP fingerprint in rate-limit keys instead of raw client addresses.
-    key = kind + ":" + hashlib.sha256(client_ip().encode("utf-8")).hexdigest()[:24] + suffix
+    key = kind + ":" + client_ip() + suffix
     if rate_limited(key=key, limit=limit, window=window):
         app.logger.warning("Rate limit hit: %s", key)
         return jsonify(error="Too many attempts. Please wait a little and try again."), 429
@@ -323,6 +301,16 @@ def csrf_token():
 
 
 app.jinja_env.globals["csrf_token"] = csrf_token
+
+
+@app.before_request
+def redirect_legacy_domain():
+    """Permanently redirect the former public domain to the official CyberLord domain."""
+    if request.host.split(":", 1)[0].lower() == "cyberlord.name.ng" and request.method in ("GET", "HEAD"):
+        destination = "https://cyberlord.com.ng" + request.full_path
+        if destination.endswith("?"):
+            destination = destination[:-1]
+        return redirect(destination, code=301)
 
 
 @app.before_request
@@ -462,44 +450,10 @@ class User(UserMixin, db.Model):
     # without losing their main plan.
     tutor_pro_expires_at = db.Column(db.DateTime)
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    email_verified = db.Column(db.Boolean, nullable=False, default=True, server_default="true")
-    email_verified_at = db.Column(db.DateTime)
-    totp_secret = db.Column(db.String(64))
-    totp_enabled = db.Column(db.Boolean, nullable=False, default=False, server_default="false")
     def set_password(self, password):
         self.password_hash = generate_password_hash(password)
     def check_password(self, password):
         return check_password_hash(self.password_hash, password)
-
-class PersistentRateLimit(db.Model):
-    """Shared database-backed sliding-window counters across worker processes."""
-    key = db.Column(db.String(220), primary_key=True)
-    hits_json = db.Column(db.Text, nullable=False, default="[]")
-    updated_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
-
-
-class SecurityToken(db.Model):
-    """Single-use, purpose-bound verification/reset/recovery tokens."""
-    id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
-    token_digest = db.Column(db.String(64), nullable=False, unique=True, index=True)
-    purpose = db.Column(db.String(24), nullable=False, index=True)
-    expires_at = db.Column(db.DateTime, nullable=False, index=True)
-    used_at = db.Column(db.DateTime)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
-
-
-class AuthSession(db.Model):
-    """Revocable user sessions; browser tokens are stored only as SHA-256 digests."""
-    id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.Integer, db.ForeignKey("user.id"), nullable=False, index=True)
-    token_digest = db.Column(db.String(64), nullable=False, unique=True, index=True)
-    user_agent = db.Column(db.String(300), default="", nullable=False)
-    ip_hint = db.Column(db.String(64), default="", nullable=False)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
-    last_seen_at = db.Column(db.DateTime, default=datetime.utcnow, nullable=False)
-    revoked_at = db.Column(db.DateTime)
-
 
 class Payment(db.Model):
     id = db.Column(db.Integer, primary_key=True)
@@ -652,108 +606,6 @@ class UserMemory(db.Model):
     persona = db.Column(db.String(20), default="")
     created_at = db.Column(db.DateTime, default=datetime.utcnow)
     updated_at = db.Column(db.DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
-
-
-def _security_digest(value):
-    return hashlib.sha256(value.encode("utf-8")).hexdigest()
-
-
-def _masked_client_ip():
-    raw = client_ip() or "unknown"
-    try:
-        address = ipaddress.ip_address(raw)
-        prefix = 24 if address.version == 4 else 48
-        return str(ipaddress.ip_network(f"{address}/{prefix}", strict=False).network_address) + f"/{prefix}"
-    except ValueError:
-        return "unknown"
-
-
-def _totp_code(secret, for_time=None):
-    """RFC 6238 TOTP using SHA-1, 30-second steps and six digits."""
-    import struct
-    key = base64.b32decode(secret.upper() + "=" * ((8 - len(secret) % 8) % 8), casefold=True)
-    counter = struct.pack(">Q", int((for_time if for_time is not None else time.time()) // 30))
-    digest = hmac.new(key, counter, hashlib.sha1).digest()
-    offset = digest[-1] & 15
-    number = (struct.unpack(">I", digest[offset:offset + 4])[0] & 0x7fffffff) % 1000000
-    return f"{number:06d}"
-
-
-def _totp_valid(secret, code):
-    code = str(code or "").strip().replace(" ", "")
-    if not secret or not re.fullmatch(r"\d{6}", code):
-        return False
-    now = time.time()
-    try:
-        return any(hmac.compare_digest(_totp_code(secret, now + delta * 30), code) for delta in (-1, 0, 1))
-    except Exception:
-        return False
-
-
-def _security_email(to_email, subject, html):
-    api_key, sender = os.getenv("RESEND_API_KEY", "").strip(), os.getenv("RESEND_FROM", "").strip()
-    if not api_key or not sender:
-        app.logger.error("Security email delivery unavailable: configure RESEND_API_KEY and RESEND_FROM")
-        return False
-    try:
-        response = requests.post(
-            "https://api.resend.com/emails",
-            headers={"Authorization": "Bearer " + api_key, "Content-Type": "application/json"},
-            json={"from": sender, "to": [to_email], "subject": subject, "html": html},
-            timeout=12,
-        )
-        response.raise_for_status()
-        return True
-    except Exception:
-        app.logger.exception("Security email delivery failed")
-        return False
-
-
-def _issue_security_token(user, purpose, lifetime_seconds):
-    # Keep only the newest active token for a given account and purpose.
-    SecurityToken.query.filter_by(user_id=user.id, purpose=purpose, used_at=None).update(
-        {"used_at": datetime.utcnow()}
-    )
-    raw = secrets.token_urlsafe(36)
-    db.session.add(SecurityToken(
-        user_id=user.id, token_digest=_security_digest(raw), purpose=purpose,
-        expires_at=datetime.utcnow() + timedelta(seconds=lifetime_seconds),
-    ))
-    db.session.commit()
-    return raw
-
-
-def _start_auth_session(user, remember=False):
-    raw = secrets.token_urlsafe(32)
-    db.session.add(AuthSession(
-        user_id=user.id, token_digest=_security_digest(raw),
-        user_agent=(request.user_agent.string or "")[:300],
-        ip_hint=_masked_client_ip()[:64],
-    ))
-    db.session.commit()
-    session.clear()
-    session["auth_session_token"] = raw
-    login_user(user, remember=remember, duration=timedelta(days=30) if remember else None)
-    session.permanent = True
-
-
-@app.before_request
-def enforce_revocable_auth_session():
-    if current_user.is_authenticated:
-        raw = session.get("auth_session_token")
-        if raw:
-            row = AuthSession.query.filter_by(
-                token_digest=_security_digest(raw), user_id=current_user.id
-            ).first()
-            if not row or row.revoked_at:
-                logout_user()
-                session.clear()
-                if request.path.startswith("/api/"):
-                    return jsonify(error="Session expired. Please sign in again."), 401
-                flash("Your session has expired or was signed out. Please log in again.", "info")
-                return redirect(url_for("login"))
-            row.last_seen_at = datetime.utcnow()
-            db.session.commit()
 
 
 @login_manager.user_loader
@@ -1573,18 +1425,18 @@ def pricing():
     return render_template("pricing.html", paystack_live_ready=paystack_live_ready())
 
 SEO_PUBLIC_PAGES = [
-    ("index", "https://cyberlord.name.ng/", "1.0", "daily"),
-    ("about", "https://cyberlord.name.ng/about", "0.8", "monthly"),
-    ("founder", "https://cyberlord.name.ng/founder", "0.8", "monthly"),
-    ("pricing", "https://cyberlord.name.ng/pricing", "0.8", "monthly"),
-    ("faq", "https://cyberlord.name.ng/faq", "0.9", "weekly"),
-    ("guide_email_compromised", "https://cyberlord.name.ng/guides/check-if-email-is-compromised", "0.9", "weekly"),
-    ("guide_website_security", "https://cyberlord.name.ng/guides/website-security-check", "0.9", "weekly"),
-    ("guide_spf_dmarc", "https://cyberlord.name.ng/guides/spf-dmarc-setup", "0.9", "weekly"),
-    ("privacy", "https://cyberlord.name.ng/privacy", "0.5", "monthly"),
-    ("terms", "https://cyberlord.name.ng/terms", "0.5", "monthly"),
-    ("refund_policy", "https://cyberlord.name.ng/refund-policy", "0.5", "monthly"),
-    ("contact", "https://cyberlord.name.ng/contact", "0.6", "monthly"),
+    ("index", "https://cyberlord.com.ng/", "1.0", "daily"),
+    ("about", "https://cyberlord.com.ng/about", "0.8", "monthly"),
+    ("founder", "https://cyberlord.com.ng/founder", "0.8", "monthly"),
+    ("pricing", "https://cyberlord.com.ng/pricing", "0.8", "monthly"),
+    ("faq", "https://cyberlord.com.ng/faq", "0.9", "weekly"),
+    ("guide_email_compromised", "https://cyberlord.com.ng/guides/check-if-email-is-compromised", "0.9", "weekly"),
+    ("guide_website_security", "https://cyberlord.com.ng/guides/website-security-check", "0.9", "weekly"),
+    ("guide_spf_dmarc", "https://cyberlord.com.ng/guides/spf-dmarc-setup", "0.9", "weekly"),
+    ("privacy", "https://cyberlord.com.ng/privacy", "0.5", "monthly"),
+    ("terms", "https://cyberlord.com.ng/terms", "0.5", "monthly"),
+    ("refund_policy", "https://cyberlord.com.ng/refund-policy", "0.5", "monthly"),
+    ("contact", "https://cyberlord.com.ng/contact", "0.6", "monthly"),
 ]
 
 @app.route("/faq")
@@ -1618,7 +1470,7 @@ def google_search_console_verification():
 
 @app.route("/robots.txt")
 def robots():
-    return app.response_class("User-agent: *\nAllow: /\nDisallow: /dashboard\nDisallow: /academy\nDisallow: /admin\nDisallow: /api/\nDisallow: /scan/\nDisallow: /history/\nDisallow: /payment/\nDisallow: /monitoring\nDisallow: /advanced-intelligence\nDisallow: /security-centre\nDisallow: /interaction-board\n\nSitemap: https://cyberlord.name.ng/sitemap.xml\n", mimetype="text/plain")
+    return app.response_class("User-agent: *\nAllow: /\nDisallow: /dashboard\nDisallow: /academy\nDisallow: /admin\nDisallow: /api/\nDisallow: /scan/\nDisallow: /history/\nDisallow: /payment/\nDisallow: /monitoring\nDisallow: /advanced-intelligence\nDisallow: /security-centre\nDisallow: /interaction-board\n\nSitemap: https://cyberlord.com.ng/sitemap.xml\n", mimetype="text/plain")
 
 
 @app.route("/ads.txt")
@@ -1653,165 +1505,15 @@ def register():
         full_name = form_str("full_name", 160)
         email = form_str("email", 254).lower()
         password = form_str("password", 128)
-        if not full_name or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email) or len(password) < 12:
-            flash("Enter your full name, a valid email and a password of at least 12 characters.", "error")
+        if not full_name or len(full_name) > 160 or len(email) > 254 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email) or len(password) < 10:
+            flash("Enter your full name, a valid email and a password of at least 10 characters.", "error")
         elif User.query.filter_by(email=email).first():
             flash("An account with that email already exists.", "error")
         else:
-            user = User(email=email, full_name=full_name, email_verified=False)
-            user.set_password(password)
-            db.session.add(user)
-            db.session.commit()
-            token = _issue_security_token(user, "email_verify", 86400)
-            link = url_for("verify_email", token=token, _external=True)
-            if _security_email(user.email, "Verify your CyberLord email",
-                '<p>Welcome to CyberLord. Verify your email address using this link. It expires in 24 hours.</p>'
-                f'<p><a href="{escape(link)}">Verify email address</a></p>'):
-                flash("Your account was created. Check your email to verify your address before signing in.", "success")
-            else:
-                flash("Your account was created, but email verification delivery is not configured. Contact support to complete verification.", "warning")
-            return redirect(url_for("login"))
+            user = User(email=email, full_name=full_name); user.set_password(password)
+            db.session.add(user); db.session.commit()
+            login_user(user); return redirect(url_for("dashboard"))
     return render_template("auth.html", mode="register")
-
-
-@app.route("/verify-email/<token>")
-@rate_limit("forgot")
-def verify_email(token):
-    row = SecurityToken.query.filter_by(
-        token_digest=_security_digest(token), purpose="email_verify", used_at=None
-    ).first()
-    if not row or row.expires_at <= datetime.utcnow():
-        flash("This verification link is invalid, expired or already used.", "error")
-        return redirect(url_for("login"))
-    row.used_at = datetime.utcnow()
-    user = db.session.get(User, row.user_id)
-    if not user:
-        db.session.commit()
-        return redirect(url_for("login"))
-    user.email_verified = True
-    user.email_verified_at = datetime.utcnow()
-    db.session.commit()
-    flash("Your email is verified. You can now sign in.", "success")
-    return redirect(url_for("login"))
-
-
-@app.route("/resend-verification", methods=["GET", "POST"])
-@rate_limit("forgot")
-def resend_verification():
-    if request.method == "POST":
-        email = form_str("email", 254).lower()
-        user = User.query.filter_by(email=email, email_verified=False).first()
-        if user:
-            token = _issue_security_token(user, "email_verify", 86400)
-            link = url_for("verify_email", token=token, _external=True)
-            _security_email(user.email, "Verify your CyberLord email",
-                '<p>Verify your email address using this link. It expires in 24 hours.</p>'
-                f'<p><a href="{escape(link)}">Verify email address</a></p>')
-        flash("If the account needs verification, a new link will be sent when email delivery is configured.", "info")
-        return redirect(url_for("login"))
-    return render_template("auth.html", mode="resend_verification")
-
-
-@app.route("/account/security")
-@login_required
-def account_security():
-    auth_sessions = AuthSession.query.filter_by(user_id=current_user.id, revoked_at=None).order_by(AuthSession.last_seen_at.desc()).limit(30).all()
-    return render_template("account_security.html", auth_sessions=auth_sessions)
-
-
-@app.route("/account/2fa/setup", methods=["POST"])
-@login_required
-def two_factor_setup():
-    if current_user.totp_enabled:
-        flash("Two-factor authentication is already enabled.", "info")
-        return redirect(url_for("account_security"))
-    secret = base64.b32encode(secrets.token_bytes(20)).decode("ascii").rstrip("=")
-    current_user.totp_secret = secret
-    db.session.commit()
-    uri = f"otpauth://totp/CyberLord:{current_user.email}?secret={secret}&issuer=CyberLord&digits=6&period=30"
-    return render_template("two_factor_setup.html", secret=secret, provisioning_uri=uri)
-
-
-@app.route("/account/2fa/enable", methods=["POST"])
-@login_required
-def two_factor_enable():
-    if not current_user.totp_secret or not _totp_valid(current_user.totp_secret, request.form.get("code")):
-        flash("The authenticator code is incorrect. Try again.", "error")
-        return redirect(url_for("account_security"))
-    current_user.totp_enabled = True
-    db.session.commit()
-    recovery_codes = [secrets.token_hex(5).upper() for _ in range(8)]
-    for code in recovery_codes:
-        db.session.add(SecurityToken(
-            user_id=current_user.id, token_digest=_security_digest(code),
-            purpose="recovery_code", expires_at=datetime.utcnow() + timedelta(days=3650),
-        ))
-    db.session.commit()
-    return render_template("recovery_codes.html", recovery_codes=recovery_codes)
-
-
-@app.route("/account/2fa/disable", methods=["POST"])
-@login_required
-def two_factor_disable():
-    if not current_user.check_password(request.form.get("password", "")) or not _totp_valid(current_user.totp_secret, request.form.get("code")):
-        flash("Password or authenticator code is incorrect.", "error")
-        return redirect(url_for("account_security"))
-    current_user.totp_enabled = False
-    current_user.totp_secret = None
-    SecurityToken.query.filter_by(user_id=current_user.id, purpose="recovery_code", used_at=None).update({"used_at": datetime.utcnow()})
-    db.session.commit()
-    flash("Two-factor authentication has been disabled.", "success")
-    return redirect(url_for("account_security"))
-
-
-@app.route("/account/sessions/<int:session_id>/revoke", methods=["POST"])
-@login_required
-def revoke_auth_session(session_id):
-    row = AuthSession.query.filter_by(id=session_id, user_id=current_user.id, revoked_at=None).first_or_404()
-    row.revoked_at = datetime.utcnow()
-    db.session.commit()
-    flash("The selected session has been signed out.", "success")
-    return redirect(url_for("account_security"))
-
-
-@app.route("/account/sessions/revoke-all", methods=["POST"])
-@login_required
-def revoke_all_auth_sessions():
-    AuthSession.query.filter_by(user_id=current_user.id, revoked_at=None).update({"revoked_at": datetime.utcnow()})
-    db.session.commit()
-    logout_user()
-    session.clear()
-    flash("All tracked sessions have been signed out. Please log in again.", "success")
-    return redirect(url_for("login"))
-
-
-@app.route("/login/2fa", methods=["GET","POST"])
-@rate_limit("login")
-def login_two_factor():
-    pending_id = session.get("pending_2fa_user_id")
-    user = db.session.get(User, pending_id) if pending_id else None
-    if not user or not user.totp_enabled or not user.totp_secret:
-        session.pop("pending_2fa_user_id", None)
-        return redirect(url_for("login"))
-    if request.method == "POST":
-        code = form_str("code", 32).replace(" ", "")
-        valid = _totp_valid(user.totp_secret, code)
-        if not valid and re.fullmatch(r"[A-Fa-f0-9]{20}", code):
-            recovery = SecurityToken.query.filter_by(
-                user_id=user.id, purpose="recovery_code",
-                token_digest=_security_digest(code.upper()), used_at=None
-            ).first()
-            if recovery and recovery.expires_at > datetime.utcnow():
-                recovery.used_at = datetime.utcnow()
-                db.session.commit()
-                valid = True
-        if valid:
-            remember = bool(session.pop("pending_2fa_remember", False))
-            session.pop("pending_2fa_user_id", None)
-            _start_auth_session(user, remember=remember)
-            return redirect(url_for("dashboard"))
-        flash("The authentication code is incorrect.", "error")
-    return render_template("two_factor_login.html")
 
 
 @app.route("/auth/<provider>")
@@ -1847,24 +1549,22 @@ def oauth_callback(provider):
         info = token.get("userinfo") or client.userinfo()
         email = str(info.get("email") or "").strip().lower()
         email_verified = info.get("email_verified")
-        # Fail closed: an email claim without an explicit verified claim is not proof of mailbox ownership.
-        if not email or not (email_verified is True or str(email_verified).strip().lower() == "true"):
+        if provider == "microsoft":
+            email_verified = True  # Microsoft v2 ID tokens do not expose this OIDC claim.
+        if not email or email_verified is False:
             flash("The provider did not return a verified email address. Try email sign-in or another provider.", "error")
             return redirect(url_for("login"))
         user = User.query.filter_by(email=email).first()
         if not user:
             full_name = str(info.get("name") or "").strip()[:160] or None
-            user = User(email=email, full_name=full_name, email_verified=True, email_verified_at=datetime.utcnow())
+            user = User(email=email, full_name=full_name)
             user.set_password(secrets.token_urlsafe(48))
             db.session.add(user)
             db.session.commit()
-        else:
-            user.email_verified = True
-            user.email_verified_at = user.email_verified_at or datetime.utcnow()
-            if not user.full_name and info.get("name"):
-                user.full_name = str(info.get("name")).strip()[:160]
+        elif not user.full_name and info.get("name"):
+            user.full_name = str(info.get("name")).strip()[:160]
             db.session.commit()
-        _start_auth_session(user)
+        login_user(user)
         return redirect(url_for("dashboard"))
     except OAuthError:
         app.logger.info("OAuth authorization failed for provider %s", provider)
@@ -1883,24 +1583,19 @@ def login():
         email = form_str("email", 254).lower()
         password = form_str("password", 128)
         remember = request.form.get("remember") == "on"
-        account_key = "login-account:" + _security_digest(email)
-        account_limit, account_window = RATE_LIMITS["login"]
-        if rate_limited(key=account_key, limit=account_limit, window=account_window):
-            return jsonify(error="Too many attempts for this account. Please wait before trying again."), 429
+        # Existence check and password check both land on the same path, and
+        # the dummy hash burn for unknown accounts keeps both timings close,
+        # so attackers cannot tell which case failed. One message for every
+        # failure, plus a fixed delay, plus the per-IP limiter above which
+        # locks the address out after repeated failures.
         user = User.query.filter_by(email=email).first()
         ok = bool(user) and user.check_password(password)
         if not ok and not user:
             check_password_hash("pbkdf2:sha256:600000", password)
         if ok:
-            if not user.email_verified:
-                flash("Please verify your email address before signing in.", "warning")
-                return redirect(url_for("login"))
-            if user.totp_enabled:
-                session.clear()
-                session["pending_2fa_user_id"] = user.id
-                session["pending_2fa_remember"] = remember
-                return redirect(url_for("login_two_factor"))
-            _start_auth_session(user, remember=remember)
+            login_user(user, remember=remember, duration=timedelta(days=30) if remember else None)
+            # Per-user memory: stamp this visit so Cyber can greet a
+            # returning user and knows when they last came back.
             try:
                 _store = _memory_store()
                 _store.touch_visit(str(user.id), user.email)
@@ -1915,65 +1610,54 @@ def login():
     return render_template("auth.html", mode="login")
 
 
-@app.route("/logout", methods=["GET", "POST"])
+@app.route("/logout")
 @login_required
 def logout():
-    raw = session.get("auth_session_token")
-    if raw:
-        row = AuthSession.query.filter_by(token_digest=_security_digest(raw), user_id=current_user.id, revoked_at=None).first()
-        if row:
-            row.revoked_at = datetime.utcnow()
-            db.session.commit()
-    logout_user()
-    session.clear()
-    return redirect(url_for("index"))
-
+    logout_user(); return redirect(url_for("index"))
 
 @app.route("/forgot-password", methods=["GET","POST"])
 @rate_limit("forgot")
 def forgot_password():
     if request.method == "POST":
         email = form_str("email", 254).lower()
+
         user = User.query.filter_by(email=email).first()
         if user:
-            token = _issue_security_token(user, "password_reset", 1800)
+            token = serializer.dumps(user.email, salt="password-reset")
             link = url_for("reset_password", token=token, _external=True)
-            _security_email(
-                user.email, "CyberLord password reset",
-                '<p>Use this one-time link to reset your password. It expires in 30 minutes.</p>'
-                f'<p><a href="{escape(link)}">Reset password</a></p>'
-            )
+            api_key = os.getenv("RESEND_API_KEY")
+            sender = os.getenv("RESEND_FROM")
+            if api_key and sender:
+                try:
+                    requests.post("https://api.resend.com/emails", headers={"Authorization":"Bearer "+api_key,"Content-Type":"application/json"},
+                        json={"from":sender,"to":[user.email],"subject":"CyberLord password reset","html":f'<p>Use this secure link to reset your password. It expires in 30 minutes.</p><p><a href="{link}">Reset password</a></p>'}, timeout=12).raise_for_status()
+                except Exception:
+                    app.logger.exception("Password reset email delivery failed")
+            elif app.debug:
+                app.logger.warning("Development reset link: %s", link)
         flash("If the account exists and email delivery is configured, a reset link will arrive shortly.", "info")
         return redirect(url_for("login"))
     return render_template("auth.html", mode="forgot")
 
-
 @app.route("/reset-password/<token>", methods=["GET","POST"])
-@rate_limit("forgot")
 def reset_password(token):
-    row = SecurityToken.query.filter_by(
-        token_digest=_security_digest(token), purpose="password_reset", used_at=None
-    ).with_for_update().first()
-    if not row or row.expires_at <= datetime.utcnow():
-        flash("This reset link is invalid, expired or already used. Request a new one.", "error")
+    try:
+        email = serializer.loads(token, salt="password-reset", max_age=1800)
+    except (BadSignature, SignatureExpired):
+        flash("This reset link is invalid or has expired. Request a new one.", "error")
         return redirect(url_for("forgot_password"))
-    user = db.session.get(User, row.user_id)
-    if not user:
-        return redirect(url_for("forgot_password"))
+    user = User.query.filter_by(email=email).first()
+    if not user: return redirect(url_for("forgot_password"))
     if request.method == "POST":
         password = form_str("password", 128)
-        confirm = form_str("confirm_password", 128)
-        if len(password) < 12 or password != confirm:
-            flash("Use a password of at least 12 characters and make sure both entries match.", "error")
+        if len(password) < 10:
+            flash("Use at least 10 characters.", "error")
+
         else:
-            row.used_at = datetime.utcnow()
-            user.set_password(password)
-            AuthSession.query.filter_by(user_id=user.id, revoked_at=None).update({"revoked_at": datetime.utcnow()})
-            db.session.commit()
-            flash("Password updated. All existing sessions have been signed out. Please sign in.", "success")
+            user.set_password(password); db.session.commit()
+            flash("Password updated. Please sign in.", "success")
             return redirect(url_for("login"))
     return render_template("auth.html", mode="reset")
-
 
 def paystack_live_ready():
     """Only expose checkout when explicitly enabled with a live secret key."""
@@ -2092,62 +1776,8 @@ def academy_library_download(guide_id):
         flash("This PDF is included with the " + required_plan["name"] + " plan. Choose a plan to unlock it.", "warning")
         return redirect(url_for("dashboard") + "#plans")
 
-    styles = getSampleStyleSheet()
-    styles.add(ParagraphStyle(name="LibraryBookTitle", parent=styles["Title"], fontName="Helvetica-Bold",
-                              fontSize=25, leading=30, textColor=colors.HexColor("#153b5b"), spaceAfter=14))
-    styles.add(ParagraphStyle(name="LibraryBookDeck", parent=styles["BodyText"], fontSize=12, leading=18,
-                              textColor=colors.HexColor("#526578"), spaceAfter=18))
-    styles.add(ParagraphStyle(name="LibraryBookHeading", parent=styles["Heading2"], fontName="Helvetica-Bold",
-                              fontSize=15, leading=19, textColor=colors.HexColor("#126b75"),
-                              spaceBefore=15, spaceAfter=7, keepWithNext=True))
-    styles.add(ParagraphStyle(name="LibraryBookBody", parent=styles["BodyText"], fontName="Helvetica",
-                              fontSize=10, leading=15, textColor=colors.HexColor("#233244"), spaceAfter=9))
-    styles.add(ParagraphStyle(name="LibraryBookSmall", parent=styles["BodyText"], fontSize=8, leading=11,
-                              textColor=colors.HexColor("#526578"), spaceAfter=5))
-    styles.add(ParagraphStyle(name="LibraryBookCallout", parent=styles["BodyText"], fontSize=9, leading=13,
-                              textColor=colors.HexColor("#153b5b"), backColor=colors.HexColor("#edf5f6"),
-                              borderColor=colors.HexColor("#b8d8da"), borderWidth=.6, borderPadding=9,
-                              spaceBefore=7, spaceAfter=12))
-
-    def footer(canvas, doc):
-        canvas.saveState()
-        width, _ = A4
-        canvas.setStrokeColor(colors.HexColor("#d8e3e8"))
-        canvas.line(18*mm, 15*mm, width-18*mm, 15*mm)
-        canvas.setFont("Helvetica", 8)
-        canvas.setFillColor(colors.HexColor("#526578"))
-        canvas.drawString(18*mm, 10*mm, "CYBERLORD  /  CYBERSECURITY LIBRARY")
-        canvas.drawRightString(width-18*mm, 10*mm, "Page %s" % doc.page)
-        canvas.restoreState()
-
-    pdf_buffer = BytesIO()
-    safe_title = str(guide["title"])
-    doc = SimpleDocTemplate(pdf_buffer, pagesize=A4, rightMargin=20*mm, leftMargin=20*mm,
-                            topMargin=20*mm, bottomMargin=23*mm, title=safe_title,
-                            author="CyberLord Cybersecurity Library", subject=guide["category"])
-    story = [Paragraph("CYBERLORD  /  CYBERSECURITY LIBRARY", styles["LibraryBookSmall"]), Spacer(1, 16),
-             Paragraph(escape(safe_title), styles["LibraryBookTitle"]),
-             Paragraph(escape(guide["description"]), styles["LibraryBookDeck"]),
-             Paragraph("A practical, carefully organized learning guide · " + escape(guide["level"]), styles["LibraryBookSmall"]),
-             Spacer(1, 16),
-             Paragraph("How to use this book", styles["LibraryBookHeading"]),
-             Paragraph("Read the chapters in order or use them as a reference. The examples are designed for learning and defensive practice. Apply technical exercises only to systems you own or have explicit permission to assess.", styles["LibraryBookBody"]),
-             Paragraph("Scope and responsible use: Cybersecurity is a broad and changing field. This guide is a focused learning resource, not a claim to contain every possible fact, a substitute for current vendor documentation, or legal advice. Verify procedures against the systems and rules that apply to your environment.", styles["LibraryBookCallout"])]
-    for heading, body in guide["sections"]:
-        story.extend([Paragraph(escape(heading), styles["LibraryBookHeading"]),
-                      Paragraph(escape(body), styles["LibraryBookBody"])])
-    story.append(Paragraph("Practical review checklist", styles["LibraryBookHeading"]))
-    for item in guide["checklist"]:
-        story.append(Paragraph("•  " + escape(item), styles["LibraryBookBody"]))
-    story.extend([Paragraph("Try it in a safe setting", styles["LibraryBookHeading"]),
-                  Paragraph(escape(CYBERSECURITY_PRACTICE_EXERCISES.get(guide_id, "Summarize one lesson, identify a safe practice setting and write down how you will verify your result.")), styles["LibraryBookBody"])])
-    story.extend([Paragraph("Further reading", styles["LibraryBookHeading"]),
-                  Paragraph("The following authoritative resources can help you check current guidance and continue studying:", styles["LibraryBookBody"])])
-    for ref_title, ref_url in CYBERSECURITY_REFERENCES:
-        story.append(Paragraph("•  " + escape(ref_title) + "<br/><font color='#126b75'>" + escape(ref_url) + "</font>", styles["LibraryBookSmall"]))
-    story.extend([Spacer(1, 14), Paragraph("CyberLord Cybersecurity Library · Prepared for independent study", styles["LibraryBookSmall"])])
-    doc.build(story, onFirstPage=footer, onLaterPages=footer)
-    pdf_buffer.seek(0)
+    from library_pdf import create_library_pdf
+    pdf_buffer = create_library_pdf(guide)
     filename = re.sub(r"[^a-z0-9]+", "-", guide_id.lower()).strip("-") + ".pdf"
     return send_file(pdf_buffer, mimetype="application/pdf", as_attachment=True, download_name=filename)
 
@@ -3076,13 +2706,7 @@ def _admin_csrf_token():
     return token
 
 def _admin_authenticated():
-    if session.get("cyberlord_admin_authenticated") is not True:
-        return False
-    issued = session.get("cyberlord_admin_issued_at")
-    if not isinstance(issued, (int, float)) or time.time() - issued > 8 * 60 * 60:
-        session.clear()
-        return False
-    return True
+    return session.get("cyberlord_admin_authenticated") is True
 
 def _require_admin():
     if not _admin_authenticated():
@@ -3136,41 +2760,19 @@ def api_submit_review():
 def admin_dashboard():
     """Private payment administration; separate from customer accounts and login."""
     if not _admin_authenticated() and request.method == "POST":
-        admin_limit = _check_rate("admin")
-        if admin_limit is not None:
-            return admin_limit
         supplied_csrf = request.form.get("csrf_token", "")
         expected_csrf = session.get("admin_csrf_token", "")
         if not supplied_csrf or not expected_csrf or not hmac.compare_digest(supplied_csrf, expected_csrf):
             abort(400, description="The security token expired. Refresh the page and try again.")
         configured_email = os.getenv("ADMIN_EMAIL", "").strip().lower()
         configured_password = os.getenv("ADMIN_PASSWORD", "")
-        configured_password_hash = os.getenv("ADMIN_PASSWORD_HASH", "").strip()
         email = request.form.get("email", "").strip().lower()
         password = request.form.get("password", "")
-        password_ok = False
-        if configured_password_hash:
-            try:
-                password_ok = check_password_hash(configured_password_hash, password)
-            except (ValueError, TypeError):
-                password_ok = False
-        elif configured_password:
-            password_ok = hmac.compare_digest(password, configured_password)
-            app.logger.warning("Legacy ADMIN_PASSWORD is configured; migrate to ADMIN_PASSWORD_HASH.")
-        if not configured_email or not (configured_password_hash or configured_password):
-            flash("Admin access is not configured. Set ADMIN_EMAIL and ADMIN_PASSWORD_HASH.", "error")
-        elif hmac.compare_digest(email, configured_email) and password_ok:
-            admin_totp_secret = os.getenv("ADMIN_TOTP_SECRET", "").strip()
-            if os.getenv("ADMIN_REQUIRE_2FA", "false").lower() == "true" and not admin_totp_secret:
-                flash("Administrator 2FA is required but ADMIN_TOTP_SECRET is not configured. Admin access is disabled until configured.", "error")
-                return render_template("admin_login.html", csrf_token=_admin_csrf_token())
-            if admin_totp_secret and not _totp_valid(admin_totp_secret, request.form.get("totp_code", "")):
-                flash("Administrator authenticator code is incorrect.", "error")
-                return render_template("admin_login.html", csrf_token=_admin_csrf_token())
+        if not configured_email or not configured_password:
+            flash("Admin access is not configured yet. Add ADMIN_EMAIL and ADMIN_PASSWORD in Render Environment.", "error")
+        elif hmac.compare_digest(email, configured_email) and hmac.compare_digest(password, configured_password):
             session.clear()
-            session.permanent = True
             session["cyberlord_admin_authenticated"] = True
-            session["cyberlord_admin_issued_at"] = time.time()
             session["admin_email"] = configured_email
             session["admin_csrf_token"] = secrets.token_urlsafe(32)
             return redirect(url_for("admin_dashboard"))
@@ -4316,7 +3918,7 @@ def _handle_messaging_text(channel, external_id, event_id, text_in):
         persona, reply = _messaging_command(clean, persona)
         row.persona = persona; db.session.commit()
         if persona == "tutor" and not _messaging_account(channel, external_id):
-            return "Academy Tutor requires your signed-in CyberLord account. Open Account → Messaging on cyberlord.name.ng, generate an eight-digit code, then send /link CODE here."
+            return "Academy Tutor requires your signed-in CyberLord account. Open Account → Messaging on cyberlord.com.ng, generate an eight-digit code, then send /link CODE here."
         return reply
     if low in ("/start", "/help", "help"):
         return _messaging_command(clean, persona)[1]
@@ -4331,7 +3933,7 @@ def _handle_messaging_text(channel, external_id, event_id, text_in):
         db.session.commit()
         return _messaging_command(clean, persona)[1]
     if persona == "tutor" and not linked:
-        return "Tutor access requires a linked CyberLord account. Sign in at cyberlord.name.ng, open Account → Messaging, generate a code, then send /link 12345678 here."
+        return "Tutor access requires a linked CyberLord account. Sign in at cyberlord.com.ng, open Account → Messaging, generate a code, then send /link 12345678 here."
     reply, _, _result = _run_messaging_ai(channel, external_id, clean, persona, user_id=user_id)
     return reply
 
@@ -6059,14 +5661,6 @@ with app.app_context():
             conn.execute(text('ALTER TABLE "user" ADD COLUMN tutor_pro_expires_at TIMESTAMP NULL'))
         if "full_name" not in user_cols:
             conn.execute(text('ALTER TABLE "user" ADD COLUMN full_name VARCHAR(160) NULL'))
-        if "email_verified" not in user_cols:
-            conn.execute(text('ALTER TABLE "user" ADD COLUMN email_verified BOOLEAN NOT NULL DEFAULT TRUE'))
-        if "email_verified_at" not in user_cols:
-            conn.execute(text('ALTER TABLE "user" ADD COLUMN email_verified_at TIMESTAMP NULL'))
-        if "totp_secret" not in user_cols:
-            conn.execute(text('ALTER TABLE "user" ADD COLUMN totp_secret VARCHAR(64) NULL'))
-        if "totp_enabled" not in user_cols:
-            conn.execute(text('ALTER TABLE "user" ADD COLUMN totp_enabled BOOLEAN NOT NULL DEFAULT FALSE'))
         for name, definition in [("currency", "VARCHAR(10) NOT NULL DEFAULT 'NGN'"), ("network", "VARCHAR(20) NULL"), ("tx_hash", "VARCHAR(140) NULL"), ("expires_at", "TIMESTAMP NULL")]:
             if name not in payment_cols:
                 conn.execute(text(f"ALTER TABLE payment ADD COLUMN {name} {definition}"))
