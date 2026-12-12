@@ -21,7 +21,7 @@ Set these environment variables on the **CyberLord Kali Worker** Render service:
 | Key | Value |
 |---|---|
 | `KALI_WORKER_TOKEN` | A long random secret. Use the same value as the main website service. |
-| `KALI_ALLOWED_DOMAINS` | `cyberlord.name.ng` |
+| `KALI_ALLOWED_DOMAINS` | `cyberlord.com.ng` |
 
 `KALI_ALLOWED_DOMAINS` accepts comma-, semicolon-, or newline-separated domains.
 The worker reads this variable when the process starts, so save changes and

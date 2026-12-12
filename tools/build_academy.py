@@ -218,7 +218,7 @@ PATCH = {
 "http-tls-headers": (
  "http-tls-headers.svg",
  ["Read an HTTP request and response","Explain status codes 200, 301, 401, 403, 404","Verify HSTS and CSP on a real site"],
- "Run `curl -sI https://cyberlord.name.ng` and note the status, Strict-Transport-Security and Content-Security-Policy headers. Curl the http version and confirm it redirects to https. Write one line per finding."),
+ "Run `curl -sI https://cyberlord.com.ng` and note the status, Strict-Transport-Security and Content-Security-Policy headers. Curl the http version and confirm it redirects to https. Write one line per finding."),
 "cve-triage": (
  "cve-triage.svg",
  ["Match a CVE to product, version and configuration","Prioritise by exposure and impact, not score alone","Apply compensating controls when patching must wait"],
